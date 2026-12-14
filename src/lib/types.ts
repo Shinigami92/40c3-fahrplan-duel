@@ -1,0 +1,96 @@
+export interface Person {
+  id?: string;
+  name: string;
+  bio?: string;
+  avatar?: string | null;
+}
+
+export interface Talk {
+  id: string;
+  url: string;
+  title: string;
+  speakers: string;
+  track: string;
+  trackId: string;
+  color: string;
+  room: string;
+  day: number;
+  /** ISO time with Hamburg offset, e.g. 2026-12-27T11:35:00+01:00 */
+  start: string;
+  end: string;
+  duration: number;
+  language: string;
+  abstract: string;
+  description: string;
+  people?: Person[];
+  recorded?: boolean | null;
+  hubOnly?: boolean;
+}
+
+export interface Tag {
+  topics: string[];
+  /** -2 strongly critical … 2 enthusiastic, null = not about AI */
+  ai: number | null;
+  /** 1 accessible, 2 mixed, 3 deep technical */
+  level: number;
+}
+
+export interface Day {
+  n: number;
+  label: string;
+}
+
+export interface Catalog {
+  events: Talk[];
+  byId: Record<string, Talk>;
+  tag: Record<string, Tag>;
+  days: Day[];
+  langs: string[];
+  rooms: string[];
+  mainRooms: string[];
+  fetched: string;
+}
+
+/**
+ * Every choice is stored as a decision and replayed in order, so undo is just "drop the last one".
+ * - {a,b,w}: duel between a and b, w = winner id or null for neither
+ * - {maybe:[a,b]}: decide later
+ * - {out}: not for me (drop: removed from the plan)
+ * - {back}: bring back
+ */
+export type Decision =
+  | { a: string; b: string; w: string | null }
+  | { maybe: [string, string] }
+  | { out: string; drop?: boolean }
+  | { back: string };
+
+export interface Settings {
+  /** default talks per day */
+  max: number;
+  /** per-day override of max */
+  dayMax: Record<number, number>;
+  /** break between talks in minutes */
+  buf: number;
+  /** skip talks below this match % */
+  min: number;
+  langs: string[] | null;
+  days: number[] | null;
+  /** null = all Fahrplan rooms; hub-only stages are opt-in */
+  rooms: string[] | null;
+  /** preference sliders, -2 … 2 */
+  p: Record<string, number>;
+}
+
+export interface PlanState {
+  dec: Decision[];
+  /** talks added to the plan by hand; always planned while in the running */
+  pin: string[];
+  set: Settings;
+}
+
+export interface Friend {
+  id: string;
+  name: string;
+  state: PlanState;
+  added: string;
+}
