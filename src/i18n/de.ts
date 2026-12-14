@@ -51,7 +51,7 @@ export const de: Messages = {
     live: { label: 'Aufzeichnungen', ends: ['Aufgezeichnet', 'Egal', 'Nur live'], words: ['Nur aufgezeichnete', 'Eher aufgezeichnete', 'Egal', 'Eher nur live', 'Nur-live zuerst'] },
   },
 
-  nav: { share: 'Teilen', shareImport: 'Teilen & Import' },
+  nav: { share: 'Teilen', andImport: '& Import', shareImport: 'Teilen & Import' },
   common: {
     notForMe: 'Nicht für mich',
     thisOne: 'Den hier',
@@ -68,6 +68,8 @@ export const de: Messages = {
     fewer: (what) => `Weniger: ${what}`,
     more: (what) => `Mehr: ${what}`,
     inPlanOf: (names) => `Im Plan von ${names}`,
+    to: 'bis',
+    page: (what) => `${what} · 40C3 Fahrplan-Duell`,
   },
 
   start: {
@@ -91,6 +93,8 @@ export const de: Messages = {
     minHint: (low, all) => `${low} von ${all} Talks werden ohne Nachfrage übersprungen.`,
     minOff: 'Aus: Jeder Talk nimmt an den Duellen teil.',
     perDay: 'Talks pro Tag, höchstens',
+    shortcuts: 'Tastenkürzel beim Vergleichen',
+    shortcutsHint: '← → wählen, N keiner, L vielleicht, M bester Match, Rücktaste zurück. Schalte sie aus, wenn sie deinem Screenreader oder deiner Sprachsteuerung in die Quere kommen.',
     perDayLabel: 'Talks pro Tag',
     breakBetween: 'Pause zwischen Talks',
     none: 'keine',
@@ -112,7 +116,7 @@ export const de: Messages = {
     leftToday: (c, total) => `heute ${c} offen · ${total} gesamt`,
     allSettled: 'Alle Überschneidungen entschieden',
     decided: (d) => `${duels(d)} entschieden`,
-    undoLast: 'Letzte Entscheidung zurücknehmen',
+    undoLast: 'Letzte Entscheidung rückgängig machen',
     undoTitle: 'Rückgängig (Rücktaste)',
     neither: 'Keiner',
     neitherTitle: 'Keiner von beiden (N)',
@@ -127,6 +131,8 @@ export const de: Messages = {
     doneText: 'Alles, was noch im Rennen ist, passt zusammen. Zeit für deinen Plan.',
     tookBack: 'Letzte Entscheidung zurückgenommen',
     readMore: (title) => `Mehr über ${title}`,
+    next: (a, b) => `Als Nächstes: ${a}, gegen ${b}`,
+    cards: 'Die beiden Talks',
   },
 
   sheet: {
@@ -167,7 +173,7 @@ export const de: Messages = {
     removeFromPlan: 'Aus dem Plan entfernen',
     otherAtTime: (c) => `${n(c, 'weiterer Talk', 'weitere Talks')} zur selben Zeit`,
     swapIn: 'Tauschen',
-    swapInAria: (title) => `${title} eintauschen`,
+    swapInAria: (title) => `Tauschen: ${title}`,
     add: '+ Hinzufügen',
     addPlain: 'Hinzufügen',
     addAria: (title) => `${title} hinzufügen`,

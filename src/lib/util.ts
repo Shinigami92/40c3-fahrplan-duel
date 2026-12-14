@@ -2,6 +2,8 @@ export const ms = (iso: string) => Date.parse(iso);
 /** ISO strings carry Hamburg local time, so the clock time is just a slice. */
 export const hm = (iso: string) => iso.slice(11, 16);
 export const lang2 = (l: string) => ({ English: 'EN', German: 'DE' })[l] ?? l;
+/** BCP 47 tag of a talk's language, so screen readers pronounce titles and abstracts right */
+export const langTag = (l: string) => ({ English: 'en', German: 'de' })[l];
 export const sum = (o: Record<string | number, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 export const pairKey = (x: string, y: string) => (x < y ? `${x}|${y}` : `${y}|${x}`);
 

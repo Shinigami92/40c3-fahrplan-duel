@@ -9,7 +9,8 @@ import { dateTime, dayLabel, m } from '../i18n';
 import { rooms, STYLE_KEYS, TOPIC_KEYS } from '../lib/engine';
 import { cat, change, match, openTalk, st, why } from '../lib/model';
 import { me } from '../lib/store';
-import { hm, sum } from '../lib/util';
+import { shortcuts } from '../lib/prefs';
+import { hm, langTag, sum } from '../lib/util';
 
 const router = useRouter();
 const E = computed(() => cat.value.events);
@@ -89,7 +90,7 @@ const fetched = computed(() => dateTime(cat.value.fetched));
         <div class="mb-4 flex items-center gap-2.5" aria-hidden="true">
           <i class="block h-[58px] w-11 -rotate-6 rounded-lg bg-[#ffbc40] shadow-md" /><b class="font-display text-lg">vs</b><i class="block h-[58px] w-11 rotate-5 rounded-lg bg-[#15ada3] shadow-md" />
         </div>
-        <h1 class="max-w-[16em] text-[clamp(38px,8vw,64px)] tracking-[-.02em]">{{ m.start.heroTitle }}</h1>
+        <h1 tabindex="-1" class="max-w-[16em] text-[clamp(38px,8vw,64px)] tracking-[-.02em]">{{ m.start.heroTitle }}</h1>
         <p class="mt-3 max-w-[38em] opacity-90 md:text-lg">{{ m.start.heroText }}</p>
       </div>
 
@@ -130,9 +131,9 @@ const fetched = computed(() => dateTime(cat.value.fetched));
             <h2 class="mb-1 text-[22px]">{{ m.start.bestTitle }}</h2>
             <ol>
               <li v-for="e in best" :key="e.id" class="border-line grid grid-cols-[3.2em_minmax(0,1fr)] gap-2.5 border-t py-2 text-[15px] first:border-t-0">
-                <b class="font-display text-like">{{ match[e.id] }}%</b>
+                <b class="font-display text-like">{{ match[e.id] }}%<span class="sr-only"> {{ m.match }}</span></b>
                 <button class="text-left hover:underline" @click="openTalk(e)">
-                  {{ e.title }}
+                  <span :lang="langTag(e.language)">{{ e.title }}</span>
                   <small class="text-mute block text-[13px]">{{ m.day(e.day, hm(e.start)) }} · {{ why(e).join(' · ') || e.track }}</small>
                 </button>
               </li>
@@ -143,6 +144,7 @@ const fetched = computed(() => dateTime(cat.value.fetched));
             <div>
               <h3 class="mb-2 font-sans text-[15px] font-semibold">{{ m.start.days }}</h3>
               <Chips
+                :label="m.start.days"
                 :items="cat.days.map((d) => ({ v: d.n, label: m.day(d.n, dayLabel(d.date)), n: E.filter((e) => e.day === d.n).length }))"
                 :selected="(v) => !me.set.days || me.set.days.includes(v)"
                 @toggle="toggle('days', $event, cat.days.map((d) => d.n))"
@@ -151,6 +153,7 @@ const fetched = computed(() => dateTime(cat.value.fetched));
             <div>
               <h3 class="mb-2 font-sans text-[15px] font-semibold">{{ m.start.languages }}</h3>
               <Chips
+                :label="m.start.languages"
                 :items="cat.langs.map((l) => ({ v: l, label: m.langName[l] ?? l, n: E.filter((e) => e.language === l).length }))"
                 :selected="(v) => !me.set.langs || me.set.langs.includes(v)"
                 @toggle="toggle('langs', $event, cat.langs)"
@@ -158,16 +161,26 @@ const fetched = computed(() => dateTime(cat.value.fetched));
             </div>
             <div>
               <h3 class="mb-2 font-sans text-[15px] font-semibold">{{ m.start.stages }}</h3>
-              <Chips :items="cat.rooms.map((r) => ({ v: r, label: r, n: E.filter((e) => e.room === r).length }))" :selected="(v) => rooms(cat, me).includes(v)" @toggle="toggleRoom" />
+              <Chips :label="m.start.stages" :items="cat.rooms.map((r) => ({ v: r, label: r, n: E.filter((e) => e.room === r).length }))" :selected="(v) => rooms(cat, me).includes(v)" @toggle="toggleRoom" />
               <p v-if="extraRooms.length" class="text-mute mt-2.5 text-[13px]">
                 {{ m.start.extraRooms(extraRooms.join(', ')) }}
               </p>
             </div>
             <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5">
               <label for="min" class="text-[15px] font-semibold">{{ m.start.skipBelow }}</label>
-              <output for="min" class="text-mute text-[13px] font-semibold">{{ m.start.minValue(me.set.min) }}</output>
-              <input id="min" v-model.number="me.set.min" type="range" min="0" max="80" step="5" class="col-span-full h-9 w-full" />
-              <span class="text-mute col-span-full text-xs">{{
+              <span class="text-mute text-[13px] font-semibold" aria-hidden="true">{{ m.start.minValue(me.set.min) }}</span>
+              <input
+                id="min"
+                v-model.number="me.set.min"
+                type="range"
+                min="0"
+                max="80"
+                step="5"
+                :aria-valuetext="m.start.minValue(me.set.min)"
+                aria-describedby="min-hint"
+                class="col-span-full h-9 w-full"
+              />
+              <span id="min-hint" class="text-mute col-span-full text-xs">{{
                 me.set.min ? m.start.minHint(lowCount, st.play.length) : m.start.minOff
               }}</span>
             </div>
@@ -184,6 +197,13 @@ const fetched = computed(() => dateTime(cat.value.fetched));
                 <option :value="0">{{ m.start.none }}</option>
                 <option v-for="min in [5, 10, 15, 20]" :key="min" :value="min">{{ m.minutes(min) }}</option>
               </select>
+            </div>
+            <div class="hidden md:block">
+              <label class="flex items-center justify-between gap-3 text-[15px] font-semibold">
+                {{ m.start.shortcuts }}
+                <input v-model="shortcuts" type="checkbox" class="size-5 accent-(--color-like)" aria-describedby="keys-hint" />
+              </label>
+              <p id="keys-hint" class="text-mute mt-1 text-xs">{{ m.start.shortcutsHint }}</p>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3">
               <span

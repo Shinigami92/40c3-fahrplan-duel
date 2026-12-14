@@ -150,15 +150,13 @@ function restore() {
       <button class="btn btn-alt btn-sm" @click="shareDialog.open = false">{{ t.done }}</button>
     </div>
     <div class="overflow-auto overscroll-contain px-[18px] pb-5">
-      <p
-        v-if="notice"
-        role="status"
-        class="sticky top-0 z-10 mt-3 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium"
-        :class="notice.bad ? 'bg-nope text-white' : 'bg-ink text-card'"
-      >
-        <span class="flex-1">{{ notice.msg }}</span>
-        <button v-if="notice.undo" class="font-bold text-[#ffd27a]" @click="notice.undo(), (notice = null)">{{ m.common.undo }}</button>
-      </p>
+      <!-- always in the DOM, so screen readers notice when a message appears -->
+      <div role="status" class="sticky top-0 z-10">
+        <p v-if="notice" class="mt-3 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium" :class="notice.bad ? 'bg-nope text-white' : 'bg-ink text-card'">
+          <span class="flex-1">{{ notice.msg }}</span>
+          <button v-if="notice.undo" class="font-bold text-[#ffd27a]" @click="notice.undo(), (notice = null)">{{ m.common.undo }}</button>
+        </p>
+      </div>
 
       <section class="py-4">
         <h3 class="mb-1 text-lg">{{ t.shareTitle }}</h3>

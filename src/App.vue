@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { nextTick, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ShareDialog from './components/ShareDialog.vue';
 import TalkSheet from './components/TalkSheet.vue';
@@ -24,6 +24,21 @@ watch(
   { immediate: true },
 );
 
+// One title per screen, and after moving between screens focus goes to the new screen's heading,
+// so screen readers announce where you are (as on a full page load).
+watchEffect(() => {
+  const t = m.value;
+  document.title = route.name === 'plan' ? t.common.page(t.plan.title) : route.name === 'duel' ? t.common.page(t.common.compare) : t.appName;
+});
+watch(
+  () => route.name,
+  async (_to, from) => {
+    if (!from || from === 'import') return;
+    await nextTick();
+    document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+  },
+);
+
 // Forget decisions about talks that left the Fahrplan.
 watch(
   catalog,
@@ -37,7 +52,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="loadError" class="grid min-h-dvh place-content-center gap-2 p-6 text-center">
+  <div v-if="loadError" role="alert" class="grid min-h-dvh place-content-center gap-2 p-6 text-center">
     <h1 class="text-3xl">{{ m.appName }}</h1>
     <p>{{ m.loadError(loadError) }}</p>
   </div>
@@ -46,7 +61,7 @@ watch(
     <p>{{ m.loading }}</p>
   </div>
   <template v-else>
-    <RouterView />
+    <main><RouterView /></main>
     <TalkSheet />
     <ShareDialog />
   </template>

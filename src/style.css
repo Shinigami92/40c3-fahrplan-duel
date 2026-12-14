@@ -55,6 +55,14 @@
     outline: 3px solid var(--color-must);
     outline-offset: 2px;
   }
+  /* headings get focus from script after navigation; they are not controls */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+  label:has(> input[type='file']:focus-visible) {
+    outline: 3px solid var(--color-must);
+    outline-offset: 2px;
+  }
   input[type='range'] {
     accent-color: var(--color-like);
   }

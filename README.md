@@ -13,7 +13,8 @@ Plan your [40C3](https://fahrplan.events.ccc.de/congress/2026/fahrplan/) talks h
    move to another device, or send it to friends: add them as a friend and their planned talks show up as badges in your duels and plan.
    A backup file (JSON) saves everything, friends included.
 6. **German and English.** Follows the browser language; the DE/EN button in the header switches and remembers it. Talk titles and abstracts stay in the language the speakers wrote them in.
-7. **Offline.** Installable PWA ("Add to Home Screen"); the schedule and speaker photos are cached, so it works on the congress Wi-Fi too.
+7. **Accessible.** Works with screen readers and keyboard only: focus follows each decision, the next pair is announced, talk titles carry their language so they are pronounced right, and single-key shortcuts can be turned off. Checked with axe-core (WCAG 2.2 AA, no violations).
+8. **Offline.** Installable PWA ("Add to Home Screen"); the schedule and speaker photos are cached, so it works on the congress Wi-Fi too.
 
 ## Develop
 

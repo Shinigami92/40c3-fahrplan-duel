@@ -49,7 +49,7 @@ export const en = {
     live: { label: 'Recordings', ends: ['Recorded', 'Either', 'Live only'], words: ['Recorded only', 'Rather recorded', 'Either', 'Rather live-only', 'Live-only first'] },
   } as Record<string, { label: string; ends: string[]; words: string[] }>,
 
-  nav: { share: 'Share', shareImport: 'Share & import' },
+  nav: { share: 'Share', andImport: '& import', shareImport: 'Share & import' },
   common: {
     notForMe: 'Not for me',
     thisOne: 'This one',
@@ -66,6 +66,8 @@ export const en = {
     fewer: (what: string) => `Fewer: ${what}`,
     more: (what: string) => `More: ${what}`,
     inPlanOf: (names: string) => `In the plan of ${names}`,
+    to: 'to',
+    page: (what: string) => `${what} · 40C3 Fahrplan duel`,
   },
 
   start: {
@@ -89,6 +91,8 @@ export const en = {
     minHint: (low: number, all: number) => `${low} of ${all} talks are skipped without asking.`,
     minOff: 'Off: every talk takes part in the duels.',
     perDay: 'Talks per day, at most',
+    shortcuts: 'Keyboard shortcuts while comparing',
+    shortcutsHint: '← → pick, N neither, L maybe, M best match, Backspace undo. Turn off if they get in the way of your screen reader or voice control.',
     perDayLabel: 'talks per day',
     breakBetween: 'Break between talks',
     none: 'none',
@@ -125,6 +129,8 @@ export const en = {
     doneText: 'Everything still in the running fits together. Time to see your days.',
     tookBack: 'Took back the last decision',
     readMore: (title: string) => `Read more about ${title}`,
+    next: (a: string, b: string) => `Next: ${a}, versus ${b}`,
+    cards: 'The two talks',
   },
 
   sheet: {

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import type { Person } from '../lib/types';
 import { dayLabel, m } from '../i18n';
 import { sheet } from '../lib/model';
-import { hm, paragraphs } from '../lib/util';
+import { hm, langTag, paragraphs } from '../lib/util';
 import Face from './Face.vue';
 import Friends from './Friends.vue';
 import MatchLine from './MatchLine.vue';
@@ -27,16 +27,16 @@ const run = (fn: () => void) => {
       </div>
       <div class="overflow-auto overscroll-contain px-[18px] py-4">
         <div class="text-mute flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          <b class="text-ink">{{ hm(t.start) }}–{{ hm(t.end) }}</b><span>{{ t.room }}</span><span>{{ m.langName[t.language] ?? t.language }}</span><span>{{ m.minutes(t.duration) }}</span>
+          <b class="text-ink">{{ hm(t.start) }}<span aria-hidden="true">–</span><span class="sr-only"> {{ m.common.to }} </span>{{ hm(t.end) }}</b><span>{{ t.room }}</span><span>{{ m.langName[t.language] ?? t.language }}</span><span>{{ m.minutes(t.duration) }}</span>
         </div>
-        <h2 class="mt-1 mb-2 text-[26px] [overflow-wrap:anywhere]">{{ t.title }}</h2>
+        <h2 class="mt-1 mb-2 text-[26px] [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ t.title }}</h2>
         <MatchLine :talk="t" />
         <p v-if="t.recorded != null" class="my-2 flex items-center gap-1.5 text-sm" :class="{ 'text-live': !t.recorded }">
           <RecIcon :off="!t.recorded" />{{ t.recorded ? m.sheet.recorded : m.sheet.notRecorded }}
         </p>
-        <p class="my-2"><Friends :id="t.id" /></p>
-        <p v-for="(p, i) in paragraphs(t.abstract)" :key="'a' + i" class="mb-2.5 whitespace-pre-line [overflow-wrap:anywhere]">{{ p }}</p>
-        <p v-for="(p, i) in paragraphs(t.description)" :key="'d' + i" class="text-mute mb-2.5 text-[15px] whitespace-pre-line [overflow-wrap:anywhere]">{{ p }}</p>
+        <div class="my-2"><Friends :id="t.id" /></div>
+        <p v-for="(p, i) in paragraphs(t.abstract)" :key="'a' + i" class="mb-2.5 whitespace-pre-line [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ p }}</p>
+        <p v-for="(p, i) in paragraphs(t.description)" :key="'d' + i" class="text-mute mb-2.5 text-[15px] whitespace-pre-line [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ p }}</p>
         <div v-for="p in people" :key="p.name" class="border-line grid grid-cols-[56px_minmax(0,1fr)] gap-3 border-t py-3">
           <Face :person="p" big />
           <div>

@@ -45,8 +45,12 @@ export function toast(msg: string, undo?: () => void) {
   toastState.msg = msg;
   toastState.undo = undo ?? null;
   toastState.n++;
+  holdToast(false);
+}
+/** Keep the toast up while the pointer or keyboard focus is on it (WCAG 2.2.1). */
+export function holdToast(hold: boolean) {
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toastState.msg = ''), undo ? 5000 : 3000);
+  if (!hold) toastTimer = setTimeout(() => (toastState.msg = ''), toastState.undo ? 6000 : 3500);
 }
 
 /** Change your state; the toast's Undo restores exactly what was there before. */

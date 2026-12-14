@@ -28,7 +28,6 @@ watch(
       /* storage disabled */
     }
     document.documentElement.lang = l;
-    document.title = m.value.appName;
   },
   { immediate: true },
 );
