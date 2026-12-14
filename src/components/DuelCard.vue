@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { m } from '../i18n';
 import type { Talk } from '../lib/types';
 import { hm, lang2 } from '../lib/util';
 import Face from './Face.vue';
@@ -21,13 +22,13 @@ const people = computed(() => (props.talk.people?.length ? props.talk.people : p
       <span class="truncate">{{ talk.track }}</span>
       <span class="flex items-center gap-1 whitespace-nowrap"
         >{{ hm(talk.start) }}–{{ hm(talk.end) }} · {{ talk.room }} · {{ lang2(talk.language) }}
-        <span v-if="talk.recorded != null" :title="talk.recorded ? 'Recorded' : 'Not recorded'"><RecIcon :off="!talk.recorded" /></span>
+        <span v-if="talk.recorded != null" :title="talk.recorded ? m.common.recorded : m.common.notRecorded"><RecIcon :off="!talk.recorded" /></span>
       </span>
     </div>
     <div
       role="button"
       tabindex="0"
-      :aria-label="`Read more about ${talk.title}`"
+      :aria-label="m.duel.readMore(talk.title)"
       class="relative min-h-0 flex-1 overflow-hidden px-4 pt-3 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-9 after:bg-linear-to-b after:from-transparent after:to-(--color-card) md:overflow-y-auto md:after:hidden"
       @click="$emit('info')"
       @keydown.enter.prevent="$emit('info')"
@@ -43,8 +44,8 @@ const people = computed(() => (props.talk.people?.length ? props.talk.people : p
       <p class="text-[15px] max-[700px]:text-sm md:pb-4">{{ talk.abstract }}</p>
     </div>
     <div class="flex gap-2 px-3 pt-2.5 pb-3">
-      <button class="btn btn-alt min-h-11" @click="$emit('no')">Not for me</button>
-      <button class="btn btn-pick min-h-11 flex-1" @click="$emit('pick')">This one <kbd class="hidden rounded border border-current/40 px-1.5 text-xs font-medium opacity-70 lg:inline">{{ keyHint }}</kbd></button>
+      <button class="btn btn-alt min-h-11" @click="$emit('no')">{{ m.common.notForMe }}</button>
+      <button class="btn btn-pick min-h-11 flex-1" @click="$emit('pick')">{{ m.common.thisOne }} <kbd class="hidden rounded border border-current/40 px-1.5 text-xs font-medium opacity-70 lg:inline">{{ keyHint }}</kbd></button>
     </div>
   </article>
 </template>

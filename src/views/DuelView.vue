@@ -2,11 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import DuelCard from '../components/DuelCard.vue';
+import { dayLabel, m } from '../i18n';
 import { overlapMin } from '../lib/engine';
 import { cat, match, openTalk, sheet, shareDialog, st, toast } from '../lib/model';
 import { me } from '../lib/store';
 import type { Decision, Talk } from '../lib/types';
-import { pl, sum } from '../lib/util';
+import { sum } from '../lib/util';
 
 const router = useRouter();
 const anim = ref<Record<string, 'won' | 'lost'>>({});
@@ -48,12 +49,12 @@ function bestMatch() {
 function undo() {
   if (!me.dec.length || busy) return;
   me.dec.pop();
-  toast('Took back the last decision');
+  toast(m.value.duel.tookBack);
 }
 const info = (e: Talk) =>
   openTalk(e, [
-    { label: 'Not for me', run: () => notForMe(e.id) },
-    { label: 'This one', primary: true, run: () => choose(e.id) },
+    { label: m.value.common.notForMe, run: () => notForMe(e.id) },
+    { label: m.value.common.thisOne, primary: true, run: () => choose(e.id) },
   ]);
 
 function onKey(ev: KeyboardEvent) {
@@ -80,19 +81,19 @@ watch(cur, () => window.scrollTo(0, 0));
     class="pad-safe mx-auto grid h-dvh max-w-[1400px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-2.5 overflow-hidden md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,max-content)] md:content-start md:gap-4"
   >
     <header class="mx-auto flex w-full max-w-[620px] items-center gap-2 md:col-span-3 md:max-w-none">
-      <button class="btn btn-ghost btn-sm" @click="router.push('/')">Settings</button>
+      <button class="btn btn-ghost btn-sm" @click="router.push('/')">{{ m.common.settings }}</button>
       <div class="flex-1 text-center text-[13px] leading-[1.3]" aria-live="polite">
         <template v-if="cur">
-          <b class="block text-[15px]">{{ st.final ? 'Final decisions' : `Day ${day?.n} · ${day?.label}` }}</b>
-          <span v-if="st.final">Day {{ day?.n }} · {{ pl(st.maybes, 'maybe') }} left</span>
-          <span v-else>{{ pl(st.left[cur[0].day], 'clash') }} left today · {{ total }} total<template v-if="st.maybes"> · {{ pl(st.maybes, 'maybe') }}</template></span>
+          <b class="block text-[15px]">{{ st.final ? m.duel.final : day && m.day(day.n, dayLabel(day.date)) }}</b>
+          <span v-if="st.final">{{ m.duel.finalLeft(cur[0].day, st.maybes) }}</span>
+          <span v-else>{{ m.duel.leftToday(st.left[cur[0].day], total) }}<template v-if="st.maybes"> · {{ m.plural.maybes(st.maybes) }}</template></span>
         </template>
         <template v-else
-          ><b class="block text-[15px]">All clashes settled</b><span>{{ pl(duels, 'duel') }} decided</span></template
+          ><b class="block text-[15px]">{{ m.duel.allSettled }}</b><span>{{ m.duel.decided(duels) }}</span></template
         >
         <div class="mx-auto mt-1 h-1 max-w-md overflow-hidden rounded-sm bg-white/25"><i class="block h-full bg-white transition-[width]" :style="{ width: `${progress}%` }" /></div>
       </div>
-      <button class="btn btn-ghost btn-sm" @click="router.push('/plan')">Plan</button>
+      <button class="btn btn-ghost btn-sm" @click="router.push('/plan')">{{ m.common.plan }}</button>
     </header>
 
     <template v-if="cur">
@@ -100,42 +101,42 @@ watch(cur, () => window.scrollTo(0, 0));
         <DuelCard :key="cur[0].id" :talk="cur[0]" :state="anim[cur[0].id] ?? ''" key-hint="←" @pick="choose(cur[0].id)" @no="notForMe(cur[0].id)" @info="info(cur[0])" />
       </div>
       <div class="mx-auto flex w-full max-w-[620px] items-center justify-center gap-1.5 md:w-36 md:flex-col md:justify-center md:gap-2.5">
-        <button class="btn btn-ghost min-h-11 w-[42px] shrink-0 p-0 md:order-5 md:w-full" :disabled="!me.dec.length" aria-label="Undo last decision" title="Undo (Backspace)" @click="undo">
+        <button class="btn btn-ghost min-h-11 w-[42px] shrink-0 p-0 md:order-5 md:w-full" :disabled="!me.dec.length" :aria-label="m.duel.undoLast" :title="m.duel.undoTitle" @click="undo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
             <path d="M9 14 4 9l5-5" />
             <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
           </svg>
-          <span class="hidden md:inline">Undo</span>
+          <span class="hidden md:inline">{{ m.common.undo }}</span>
         </button>
-        <button class="btn btn-ghost min-h-11 flex-1 px-1.5 text-[13px] md:order-2 md:w-full md:flex-none md:text-sm" title="Neither (N)" @click="choose(null)">Neither</button>
+        <button class="btn btn-ghost min-h-11 flex-1 px-1.5 text-[13px] md:order-2 md:w-full md:flex-none md:text-sm" :title="m.duel.neitherTitle" @click="choose(null)">{{ m.duel.neither }}</button>
         <div
           class="font-display grid size-[58px] shrink-0 place-items-center content-center rounded-full bg-white text-center text-lg leading-none font-bold text-[#14110f] shadow-[0_4px_14px_rgb(0_0_0/.25)] md:order-1 md:size-20 md:text-2xl"
-          :title="om > 0 ? `They overlap by ${om} minutes` : 'Closer together than your break between talks'"
+          :title="m.duel.overlapTitle(om)"
         >
-          vs<small class="mt-0.5 block font-sans text-[10px] font-semibold text-[#5d5a66] md:text-xs">{{ om > 0 ? `${om} min` : 'no break' }}</small>
+          vs<small class="mt-0.5 block font-sans text-[10px] font-semibold text-[#5d5a66] md:text-xs">{{ m.duel.overlap(om) }}</small>
         </div>
         <button
           v-if="!st.final"
           class="btn btn-ghost min-h-11 flex-1 bg-white/16 px-1.5 text-[13px] md:order-3 md:w-full md:flex-none md:text-sm"
-          title="Maybe: decide later (L)"
+          :title="m.duel.maybeTitle"
           @click="maybe"
         >
-          Maybe
+          {{ m.duel.maybe }}
         </button>
-        <button class="btn btn-ghost min-h-11 flex-1 px-1.5 text-[13px] leading-tight md:order-4 md:w-full md:flex-none md:text-sm" title="Pick the better match for me (M)" @click="bestMatch">
-          Best match
+        <button class="btn btn-ghost min-h-11 flex-1 px-1.5 text-[13px] leading-tight md:order-4 md:w-full md:flex-none md:text-sm" :title="m.duel.bestTitle" @click="bestMatch">
+          {{ m.duel.best }}
         </button>
-        <p class="hidden text-center text-xs opacity-70 md:order-6 md:block">Keys: ← → pick · N neither · L maybe · M best · ⌫ undo</p>
+        <p class="hidden text-center text-xs opacity-70 md:order-6 md:block">{{ m.duel.keys }}</p>
       </div>
       <div class="flex min-h-0">
         <DuelCard :key="cur[1].id" :talk="cur[1]" :state="anim[cur[1].id] ?? ''" key-hint="→" @pick="choose(cur[1].id)" @no="notForMe(cur[1].id)" @info="info(cur[1])" />
       </div>
     </template>
     <div v-else class="row-span-3 mx-auto grid w-full max-w-[420px] content-center gap-3.5 text-center md:col-span-3 md:row-span-1">
-      <h2 class="text-[34px]">No clashes left</h2>
-      <p>Everything still in the running fits together. Time to see your days.</p>
-      <button class="btn btn-main" @click="router.push('/plan')">See my plan</button>
-      <button v-if="me.dec.length" class="btn btn-ghost" @click="undo">Undo last decision</button>
+      <h2 class="text-[34px]">{{ m.duel.doneTitle }}</h2>
+      <p>{{ m.duel.doneText }}</p>
+      <button class="btn btn-main" @click="router.push('/plan')">{{ m.common.seePlan }}</button>
+      <button v-if="me.dec.length" class="btn btn-ghost" @click="undo">{{ m.duel.undoLast }}</button>
     </div>
   </div>
 </template>

@@ -7,6 +7,7 @@ import { hash, uid } from './util';
  * Talk ids are shortened to a base36 hash of the slug, decisions to short tokens,
  * then the JSON is deflated and base64url-encoded. "z" = deflated, "j" = plain (no CompressionStream).
  */
+/** Errors carry a message key (see share.errors in src/i18n). */
 export interface Shared {
   name: string;
   state: PlanState;
@@ -62,16 +63,16 @@ export function extractCode(input: string) {
 
 export async function decodeShare(input: string, cat: Catalog): Promise<Shared> {
   const code = extractCode(input);
-  if (!code) throw new Error('That doesn’t look like a share code or link.');
+  if (!code) throw new Error('notCode');
   let o: { v?: number; n?: unknown; d?: unknown; p?: unknown; s?: unknown };
   try {
     const raw = unb64url(code.slice(1));
     const bytes = code[0] === 'z' ? await pipe(raw, new DecompressionStream('deflate-raw')) : raw;
     o = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    throw new Error('The code is incomplete or damaged. Copy it again in full.');
+    throw new Error('damaged');
   }
-  if (o.v !== 1) throw new Error('This code comes from a newer version of the app. Reload to update.');
+  if (o.v !== 1) throw new Error('newer');
   const ids = new Map(cat.events.map((e) => [short(e.id), e.id]));
   const id = (s: string) => ids.get(s);
   const dec = typeof o.d === 'string' && o.d ? o.d.split(' ').map((t) => unpackDec(t, id)) : [];
@@ -101,9 +102,9 @@ export function readBackup(text: string): Backup {
   try {
     o = JSON.parse(text);
   } catch {
-    throw new Error('This file isn’t a backup from this app.');
+    throw new Error('notBackup');
   }
-  if (o.app !== '40c3-fahrplan-duel') throw new Error('This file isn’t a backup from this app.');
+  if (o.app !== '40c3-fahrplan-duel') throw new Error('notBackup');
   return {
     name: typeof o.name === 'string' ? o.name.slice(0, 40) : '',
     state: sanitizeState(o.state),

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ShareDialog from './components/ShareDialog.vue';
 import TalkSheet from './components/TalkSheet.vue';
 import Toast from './components/Toast.vue';
+import { m } from './i18n';
 import { catalog, loadError } from './lib/data';
 import { openShare } from './lib/model';
 import { me } from './lib/store';
@@ -37,12 +38,12 @@ watch(
 
 <template>
   <div v-if="loadError" class="grid min-h-dvh place-content-center gap-2 p-6 text-center">
-    <h1 class="text-3xl">40C3 Fahrplan duel</h1>
-    <p>Could not load the schedule ({{ loadError }}). Check your connection and reload.</p>
+    <h1 class="text-3xl">{{ m.appName }}</h1>
+    <p>{{ m.loadError(loadError) }}</p>
   </div>
   <div v-else-if="!catalog" class="grid min-h-dvh place-content-center gap-2 p-6 text-center">
-    <h1 class="text-3xl">40C3 Fahrplan duel</h1>
-    <p>Loading the Fahrplan…</p>
+    <h1 class="text-3xl">{{ m.appName }}</h1>
+    <p>{{ m.loading }}</p>
   </div>
   <template v-else>
     <RouterView />

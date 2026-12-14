@@ -37,7 +37,8 @@ export interface Tag {
 
 export interface Day {
   n: number;
-  label: string;
+  /** ISO start of the day's first event */
+  date: string;
 }
 
 export interface Catalog {

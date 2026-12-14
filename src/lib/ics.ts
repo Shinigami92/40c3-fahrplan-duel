@@ -1,3 +1,4 @@
+import { m } from '../i18n';
 import type { Talk } from './types';
 
 const icsDate = (iso: string) =>
@@ -27,11 +28,11 @@ function fold(line: string) {
 }
 
 const describe = (e: Talk) =>
-  `${e.speakers ? `${e.speakers}\n\n` : ''}${e.abstract}\n\n${e.track} · ${e.language}${e.recorded === false ? ' · not recorded' : e.recorded ? ' · recorded' : ''}\n${e.url}`;
+  `${e.speakers ? `${e.speakers}\n\n` : ''}${e.abstract}\n\n${e.track} · ${m.value.langName[e.language] ?? e.language}${e.recorded === false ? ` · ${m.value.ics.notRecorded}` : e.recorded ? ` · ${m.value.ics.recorded}` : ''}\n${e.url}`;
 
 export function buildIcs(list: Talk[]) {
   const now = icsDate(new Date().toISOString());
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//40C3 Fahrplan duel//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:40C3 talks', 'X-WR-TIMEZONE:Europe/Berlin'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//40C3 Fahrplan duel//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEsc(m.value.ics.calName)}`, 'X-WR-TIMEZONE:Europe/Berlin'];
   for (const e of list)
     L.push(
       'BEGIN:VEVENT',

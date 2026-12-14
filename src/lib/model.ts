@@ -1,4 +1,5 @@
 import { computed, reactive, shallowRef } from 'vue';
+import { m } from '../i18n';
 import { catalog } from './data';
 import { makePlan, matchScores, overlap, reasons, replay } from './engine';
 import { friends, me, snapshot } from './store';
@@ -17,7 +18,12 @@ export const match = computed(() => matchScores(cat.value, me.set.p));
 export const st = computed(() => replay(cat.value, match.value, me));
 export const plan = computed(() => makePlan(cat.value, match.value, me, st.value));
 export const planned = computed(() => new Set(cat.value.days.flatMap((d) => plan.value[d.n].pick.map((e) => e.id))));
-export const why = (e: Talk) => reasons(cat.value, e, me.set.p);
+/** Reason keys of the strongest factors for a talk. */
+export const whyKeys = (e: Talk) => reasons(cat.value, e, me.set.p);
+export const reasonLabel = (key: string) =>
+  key.startsWith('lang:') ? (m.value.langName[key.slice(5)] ?? key.slice(5)) : (m.value.topics[key] ?? m.value.factor[key] ?? key);
+/** "+ AI & machine learning", "− German", … */
+export const why = (e: Talk) => whyKeys(e).map(([v, k]) => `${v > 0 ? '+' : '−'} ${reasonLabel(k)}`);
 
 /** For each friend: the talks in their plan, computed from their own decisions and preferences. */
 export const friendPlans = computed(() =>
@@ -68,9 +74,9 @@ function pinInto(e: Talk) {
   me.pin.push(e.id);
   if (!clashes.length && !p.pick.some((x) => x.id === e.id) && p.pick.length >= p.max) me.set.dayMax = { ...me.set.dayMax, [e.day]: p.max + 1 };
 }
-export const addTalk = (e: Talk) => change(`Added “${e.title}”`, () => pinInto(e));
+export const addTalk = (e: Talk) => change(m.value.toast.added(e.title), () => pinInto(e));
 export function removeTalk(e: Talk) {
-  change(`Removed “${e.title}”`, () => {
+  change(m.value.toast.removed(e.title), () => {
     me.pin = me.pin.filter((x) => x !== e.id);
     me.dec.push({ out: e.id, drop: true });
   });

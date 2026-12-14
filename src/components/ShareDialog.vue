@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { m } from '../i18n';
 import { cat, planSize, shareDialog } from '../lib/model';
 import { backupJson, decodeShare, encodeShare, readBackup, shareLink, type Backup, type Shared } from '../lib/share';
 import { friends, me, profile, replaceState, snapshot } from '../lib/store';
 import { downloadFile } from '../lib/ics';
-import { pl, uid } from '../lib/util';
+import { uid } from '../lib/util';
 import Modal from './Modal.vue';
 
 const code = ref('');
 const notice = ref<{ msg: string; undo?: () => void; bad?: boolean } | null>(null);
 const say = (msg: string, undo?: () => void, bad = false) => (notice.value = { msg, undo, bad });
+const t = computed(() => m.value.share);
+/** share.ts and readBackup throw message keys */
+const fail = (err: unknown) => say(t.value.errors[(err as Error).message] ?? (err as Error).message, undefined, true);
 
 // ---------- your code ----------
 let encTimer: ReturnType<typeof setTimeout> | undefined;
@@ -25,20 +29,20 @@ watch(
 const link = computed(() => (code.value ? shareLink(code.value) : ''));
 const canShare = typeof navigator.share === 'function';
 
-async function copy(text: string, what: string) {
+async function copy(text: string, done: string) {
   try {
     await navigator.clipboard.writeText(text);
-    say(`${what} copied.`);
+    say(done);
   } catch {
-    say('Copying isn’t allowed here. Select the code below and copy it by hand.', undefined, true);
+    say(t.value.copyBlocked, undefined, true);
     showCode.value = true;
   }
 }
 async function nativeShare() {
   try {
-    await navigator.share({ title: '40C3 Fahrplan duel', text: `${profile.name.trim() || 'My'} 40C3 plan`, url: link.value });
+    await navigator.share({ title: m.value.appName, text: t.value.shareMessage(profile.name.trim()), url: link.value });
   } catch (err) {
-    if ((err as Error).name !== 'AbortError') say('Sharing failed. Copy the link instead.', undefined, true);
+    if ((err as Error).name !== 'AbortError') say(t.value.shareFailed, undefined, true);
   }
 }
 const showCode = ref(false);
@@ -70,7 +74,7 @@ async function read() {
     friendName.value = preview.value.name;
     notice.value = null;
   } catch (err) {
-    say((err as Error).message, undefined, true);
+    fail(err);
   }
 }
 function addFriend() {
@@ -81,7 +85,7 @@ function addFriend() {
   const old = existing.value;
   const f = { id: old?.id ?? uid(), name, state: p.state, added: new Date().toISOString() };
   friends.value = old ? friends.value.map((x) => (x.id === f.id ? f : x)) : [...friends.value, f];
-  say(`${old ? 'Updated' : 'Added'} ${name}. Their talks are marked in your plan and duels.`, () => (friends.value = before));
+  say(t.value.friendAdded(name, !!old), () => (friends.value = before));
   clearImport();
 }
 function useAsMine() {
@@ -89,7 +93,7 @@ function useAsMine() {
   if (!p) return;
   const before = snapshot();
   replaceState(p.state);
-  say(`Your decisions and settings were replaced (${pl(p.state.dec.length, 'decision')}).`, () => replaceState(before));
+  say(t.value.replaced(p.state.dec.length), () => replaceState(before));
   clearImport();
 }
 function clearImport() {
@@ -103,13 +107,13 @@ function removeFriend(id: string) {
   const before = friends.value.slice();
   const f = friends.value.find((x) => x.id === id);
   friends.value = friends.value.filter((x) => x.id !== id);
-  say(`Removed ${f?.name}.`, () => (friends.value = before));
+  say(t.value.removed(f?.name ?? ''), () => (friends.value = before));
 }
 
 // ---------- backup file ----------
 function downloadBackup() {
   downloadFile(`40c3-duel-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson({ name: profile.name, state: snapshot(), friends: friends.value }), 'application/json');
-  say('Backup downloaded.');
+  say(t.value.backupDownloaded);
 }
 const pendingBackup = ref<Backup | null>(null);
 async function pickFile(ev: Event) {
@@ -120,7 +124,7 @@ async function pickFile(ev: Event) {
     pendingBackup.value = readBackup(await f.text());
     notice.value = null;
   } catch (err) {
-    say((err as Error).message, undefined, true);
+    fail(err);
   }
 }
 function restore() {
@@ -131,7 +135,7 @@ function restore() {
   profile.name = b.name;
   friends.value = b.friends;
   pendingBackup.value = null;
-  say('Backup restored.', () => {
+  say(t.value.restored, () => {
     replaceState(before.state);
     profile.name = before.name;
     friends.value = before.friends;
@@ -140,10 +144,10 @@ function restore() {
 </script>
 
 <template>
-  <Modal :open="shareDialog.open" label="Share and import" wide @close="shareDialog.open = false">
+  <Modal :open="shareDialog.open" :label="t.title" wide @close="shareDialog.open = false">
     <div class="border-line flex items-center gap-3 border-b px-[18px] py-3">
-      <h2 class="flex-1 text-[22px]">Share &amp; import</h2>
-      <button class="btn btn-alt btn-sm" @click="shareDialog.open = false">Done</button>
+      <h2 class="flex-1 text-[22px]">{{ t.title }}</h2>
+      <button class="btn btn-alt btn-sm" @click="shareDialog.open = false">{{ t.done }}</button>
     </div>
     <div class="overflow-auto overscroll-contain px-[18px] pb-5">
       <p
@@ -153,75 +157,69 @@ function restore() {
         :class="notice.bad ? 'bg-nope text-white' : 'bg-ink text-card'"
       >
         <span class="flex-1">{{ notice.msg }}</span>
-        <button v-if="notice.undo" class="font-bold text-[#ffd27a]" @click="notice.undo(), (notice = null)">Undo</button>
+        <button v-if="notice.undo" class="font-bold text-[#ffd27a]" @click="notice.undo(), (notice = null)">{{ m.common.undo }}</button>
       </p>
 
       <section class="py-4">
-        <h3 class="mb-1 text-lg">Share your plan</h3>
-        <p class="text-mute mb-3 text-sm">
-          The link holds all your decisions, preferences and hand-picked talks; nothing is uploaded anywhere. Open it on another device to move there, or send it to friends so they can add
-          you.
-        </p>
-        <label class="mb-1 block text-sm font-semibold" for="my-name">Your name for friends</label>
-        <input id="my-name" v-model="profile.name" class="field mb-3" maxlength="40" placeholder="e.g. Alex" autocomplete="nickname" />
+        <h3 class="mb-1 text-lg">{{ t.shareTitle }}</h3>
+        <p class="text-mute mb-3 text-sm">{{ t.shareText }}</p>
+        <label class="mb-1 block text-sm font-semibold" for="my-name">{{ t.yourName }}</label>
+        <input id="my-name" v-model="profile.name" class="field mb-3" maxlength="40" :placeholder="t.namePlaceholder" autocomplete="nickname" />
         <div class="flex flex-wrap gap-2">
-          <button v-if="canShare" class="btn btn-pick flex-[1_1_140px]" :disabled="!code" @click="nativeShare">Share link…</button>
-          <button class="btn flex-[1_1_140px]" :class="canShare ? 'btn-alt' : 'btn-pick'" :disabled="!code" @click="copy(link, 'Link')">Copy link</button>
-          <button class="btn btn-alt flex-[1_1_140px]" :disabled="!code" @click="copy(code, 'Code')">Copy code</button>
+          <button v-if="canShare" class="btn btn-pick flex-[1_1_140px]" :disabled="!code" @click="nativeShare">{{ t.shareLink }}</button>
+          <button class="btn flex-[1_1_140px]" :class="canShare ? 'btn-alt' : 'btn-pick'" :disabled="!code" @click="copy(link, t.linkCopied)">{{ t.copyLink }}</button>
+          <button class="btn btn-alt flex-[1_1_140px]" :disabled="!code" @click="copy(code, t.codeCopied)">{{ t.copyCode }}</button>
         </div>
         <details class="mt-2" :open="showCode">
-          <summary class="text-like flex min-h-11 cursor-pointer items-center text-sm font-semibold">Show the code ({{ code.length }} characters)</summary>
-          <textarea class="field h-28 font-mono text-xs break-all" readonly :value="code" aria-label="Your share code" @focus="($event.target as HTMLTextAreaElement).select()" />
+          <summary class="text-like flex min-h-11 cursor-pointer items-center text-sm font-semibold">{{ t.showCode(code.length) }}</summary>
+          <textarea class="field h-28 font-mono text-xs break-all" readonly :value="code" :aria-label="t.codeLabel" @focus="($event.target as HTMLTextAreaElement).select()" />
         </details>
       </section>
 
       <section class="border-line border-t py-4">
-        <h3 class="mb-1 text-lg">Import a code or link</h3>
-        <p class="text-mute mb-3 text-sm">Paste what a friend sent you, or your own code from another device.</p>
-        <textarea v-model="input" class="field h-20 font-mono text-xs break-all" placeholder="Paste a link or code" aria-label="Code or link to import" @input="preview = null" />
-        <button class="btn btn-alt mt-2 w-full" :disabled="!input.trim()" @click="read">Read code</button>
+        <h3 class="mb-1 text-lg">{{ t.importTitle }}</h3>
+        <p class="text-mute mb-3 text-sm">{{ t.importText }}</p>
+        <textarea v-model="input" class="field h-20 font-mono text-xs break-all" :placeholder="t.pastePlaceholder" :aria-label="t.importLabel" @input="preview = null" />
+        <button class="btn btn-alt mt-2 w-full" :disabled="!input.trim()" @click="read">{{ t.read }}</button>
         <div v-if="preview" class="bg-soft mt-3 rounded-2xl p-4">
-          <p class="font-semibold">{{ preview.name || 'Someone' }}’s plan</p>
-          <p class="text-mute mb-3 text-sm">{{ pl(previewTalks, 'talk') }} planned · {{ pl(preview.state.dec.length, 'decision') }}</p>
-          <label class="mb-1 block text-sm font-semibold" for="friend-name">Friend’s name</label>
-          <input id="friend-name" v-model="friendName" class="field bg-card mb-3" maxlength="40" placeholder="Name" />
+          <p class="font-semibold">{{ t.whosePlan(preview.name) }}</p>
+          <p class="text-mute mb-3 text-sm">{{ t.previewStats(previewTalks, preview.state.dec.length) }}</p>
+          <label class="mb-1 block text-sm font-semibold" for="friend-name">{{ t.friendName }}</label>
+          <input id="friend-name" v-model="friendName" class="field bg-card mb-3" maxlength="40" :placeholder="t.friendPlaceholder" />
           <div class="flex flex-wrap gap-2">
-            <button class="btn btn-pick flex-[1_1_180px]" :disabled="!friendName.trim()" @click="addFriend">{{ existing ? `Update ${existing.name}` : 'Add as friend' }}</button>
-            <button class="btn btn-alt flex-[1_1_180px]" @click="useAsMine">Use as my own plan</button>
+            <button class="btn btn-pick flex-[1_1_180px]" :disabled="!friendName.trim()" @click="addFriend">{{ existing ? t.updateFriend(existing.name) : t.addFriend }}</button>
+            <button class="btn btn-alt flex-[1_1_180px]" @click="useAsMine">{{ t.useAsMine }}</button>
           </div>
-          <p class="text-mute mt-2 text-xs">“Use as my own plan” replaces your decisions and preferences. You can undo it right after.</p>
+          <p class="text-mute mt-2 text-xs">{{ t.useAsMineNote }}</p>
         </div>
       </section>
 
       <section class="border-line border-t py-4">
-        <h3 class="mb-1 text-lg">Friends</h3>
-        <p v-if="!friends.length" class="text-mute text-sm">No friends added yet. Their planned talks show up as badges next to yours.</p>
+        <h3 class="mb-1 text-lg">{{ t.friendsTitle }}</h3>
+        <p v-if="!friends.length" class="text-mute text-sm">{{ t.noFriends }}</p>
         <ul v-else>
           <li v-for="f in friends" :key="f.id" class="border-line flex items-center gap-3 border-t py-2 first:border-t-0">
             <span class="flex-1"
-              ><b>{{ f.name }}</b> <span class="text-mute text-sm">· {{ pl(planSize(f.state), 'talk') }}</span></span
+              ><b>{{ f.name }}</b> <span class="text-mute text-sm">· {{ m.plural.talks(planSize(f.state)) }}</span></span
             >
-            <button class="btn btn-alt btn-sm" @click="removeFriend(f.id)">Remove</button>
+            <button class="btn btn-alt btn-sm" @click="removeFriend(f.id)">{{ t.remove }}</button>
           </li>
         </ul>
-        <p v-if="friends.length" class="text-mute mt-2 text-xs">To update a friend, import their new code under the same name.</p>
+        <p v-if="friends.length" class="text-mute mt-2 text-xs">{{ t.updateNote }}</p>
       </section>
 
       <section class="border-line border-t pt-4">
-        <h3 class="mb-1 text-lg">Backup file</h3>
-        <p class="text-mute mb-3 text-sm">Everything in one file: your decisions, preferences, name and friends.</p>
+        <h3 class="mb-1 text-lg">{{ t.backupTitle }}</h3>
+        <p class="text-mute mb-3 text-sm">{{ t.backupText }}</p>
         <div class="flex flex-wrap gap-2">
-          <button class="btn btn-alt flex-[1_1_180px]" @click="downloadBackup">Download backup</button>
-          <label class="btn btn-alt flex-[1_1_180px] cursor-pointer">Restore from file<input type="file" accept="application/json,.json" class="sr-only" @change="pickFile" /></label>
+          <button class="btn btn-alt flex-[1_1_180px]" @click="downloadBackup">{{ t.downloadBackup }}</button>
+          <label class="btn btn-alt flex-[1_1_180px] cursor-pointer">{{ t.restoreFile }}<input type="file" accept="application/json,.json" class="sr-only" @change="pickFile" /></label>
         </div>
         <div v-if="pendingBackup" class="bg-soft mt-3 rounded-2xl p-4">
-          <p class="mb-3 text-sm">
-            Backup{{ pendingBackup.name ? ` of ${pendingBackup.name}` : '' }}: {{ pl(pendingBackup.state.dec.length, 'decision') }}, {{ pl(pendingBackup.friends.length, 'friend') }}. Restoring
-            replaces everything here.
-          </p>
+          <p class="mb-3 text-sm">{{ t.backupSummary(pendingBackup.name, pendingBackup.state.dec.length, pendingBackup.friends.length) }}</p>
           <div class="flex gap-2">
-            <button class="btn btn-pick flex-1" @click="restore">Restore</button>
-            <button class="btn btn-alt flex-1" @click="pendingBackup = null">Cancel</button>
+            <button class="btn btn-pick flex-1" @click="restore">{{ t.restore }}</button>
+            <button class="btn btn-alt flex-1" @click="pendingBackup = null">{{ t.cancel }}</button>
           </div>
         </div>
       </section>

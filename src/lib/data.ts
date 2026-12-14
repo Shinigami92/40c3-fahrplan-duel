@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 import type { Catalog, Tag, Talk } from './types';
-import { asset, dateLabel } from './util';
+import { asset } from './util';
 
 const TRACK_TOPIC: Record<string, string> = {
   'security-hacking': 'sec',
@@ -46,7 +46,7 @@ export async function loadCatalog() {
       days: Object.keys(first)
         .map(Number)
         .sort((a, b) => a - b)
-        .map((n) => ({ n, label: dateLabel(first[n]) })),
+        .map((n) => ({ n, date: first[n] })),
       langs: [...new Set(events.map((e) => e.language))].sort(),
       rooms: [...mainRooms, ...new Set(events.filter((e) => e.hubOnly).map((e) => e.room))],
       mainRooms,

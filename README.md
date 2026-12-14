@@ -12,7 +12,8 @@ Plan your [40C3](https://fahrplan.events.ccc.de/congress/2026/fahrplan/) talks h
 5. **Share & import.** One link or copyable code holds all your decisions and preferences (compressed, about 2 KB). Use it to
    move to another device, or send it to friends: add them as a friend and their planned talks show up as badges in your duels and plan.
    A backup file (JSON) saves everything, friends included.
-6. **Offline.** Installable PWA ("Add to Home Screen"); the schedule and speaker photos are cached, so it works on the congress Wi-Fi too.
+6. **German and English.** Follows the browser language; the DE/EN button in the header switches and remembers it. Talk titles and abstracts stay in the language the speakers wrote them in.
+7. **Offline.** Installable PWA ("Add to Home Screen"); the schedule and speaker photos are cached, so it works on the congress Wi-Fi too.
 
 ## Develop
 
@@ -34,6 +35,7 @@ Stack: Vue 3, Vue Router (hash mode), Tailwind CSS 4, Vite, vite-plugin-pwa. The
 | `src/lib/share.ts` | Share codes (deflate + base64url) and backup files             |
 | `src/lib/ics.ts`   | Calendar export                                                |
 | `src/views/`       | Start (preferences), duel and plan screens                     |
+| `src/i18n/`        | UI texts: `en.ts`, and `de.ts` (type-checked to have every key) |
 | `public/data/`     | Scraped schedule, hand-made tags, speaker photos               |
 | `public/icon.svg`  | App icon; regenerate the PNG/ICO variants with `pnpm icons`    |
 

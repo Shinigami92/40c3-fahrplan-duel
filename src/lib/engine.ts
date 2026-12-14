@@ -1,28 +1,11 @@
 import type { Catalog, PlanState, Talk } from './types';
-import { hm, ms, pairKey } from './util';
+import { ms, pairKey } from './util';
 
-export const TOPICS: [string, string][] = [
-  ['ai', 'AI & machine learning'],
-  ['sec', 'Security & exploits'],
-  ['priv', 'Privacy & surveillance'],
-  ['pol', 'Politics & society'],
-  ['hw', 'Hardware & making'],
-  ['code', 'Software & code'],
-  ['sci', 'Science & medicine'],
-  ['art', 'Art & culture'],
-  ['fun', 'Shows & games'],
-  ['comm', 'Community & CCC'],
-];
-const TOPIC = Object.fromEntries(TOPICS);
-export const LEVEL = ['Skip', 'Less', 'Neutral', 'More', 'Love it'];
-export const STYLE = [
-  { k: 'tone', label: 'AI talks', ends: ['Critical', 'No preference', 'Optimistic'], words: ['Strongly critical', 'Critical', 'No preference', 'Optimistic', 'Strongly optimistic'] },
-  { k: 'lang', label: 'Language', ends: ['German', 'Either', 'English'], words: ['German, please', 'Rather German', 'Either', 'Rather English', 'English, please'] },
-  { k: 'depth', label: 'Depth', ends: ['Accessible', 'Mixed', 'Deep technical'], words: ['Accessible only', 'Rather accessible', 'Mixed', 'Rather technical', 'Deep technical'] },
-  { k: 'live', label: 'Recordings', ends: ['Recorded', 'Either', 'Live only'], words: ['Recorded only', 'Rather recorded', 'Either', 'Rather live-only', 'Live-only first'] },
-];
+export const TOPIC_KEYS = ['ai', 'sec', 'priv', 'pol', 'hw', 'code', 'sci', 'art', 'fun', 'comm'];
+export const STYLE_KEYS = ['tone', 'lang', 'depth', 'live'];
 
 // ---------- preferences → match score ----------
+/** [weight, reason key]: a topic key, aiCritical, aiOptimistic, lang:<Language>, deep, accessible, recorded, notRecorded */
 export type Factor = [number, string];
 
 export function factors(cat: Catalog, e: Talk, p: Record<string, number>): Factor[] {
@@ -30,12 +13,12 @@ export function factors(cat: Catalog, e: Talk, p: Record<string, number>): Facto
   const f: Factor[] = [];
   t.topics.forEach((k, i) => {
     const v = (p[k] || 0) * (i ? 0.6 : 1);
-    if (v) f.push([v, TOPIC[k]]);
+    if (v) f.push([v, k]);
   });
-  if (t.ai && p.tone) f.push([p.tone * t.ai * 0.75, t.ai < 0 ? 'AI-critical' : 'AI-optimistic']);
-  if (p.lang) f.push([p.lang * (e.language === 'English' ? 0.5 : -0.5), e.language]);
-  if (p.depth && t.level !== 2) f.push([p.depth * (t.level - 2) * 0.5, t.level === 3 ? 'deep technical' : 'accessible']);
-  if (p.live && e.recorded != null) f.push([p.live * (e.recorded ? -0.5 : 0.5), e.recorded ? 'recorded' : 'not recorded']);
+  if (t.ai && p.tone) f.push([p.tone * t.ai * 0.75, t.ai < 0 ? 'aiCritical' : 'aiOptimistic']);
+  if (p.lang) f.push([p.lang * (e.language === 'English' ? 0.5 : -0.5), `lang:${e.language}`]);
+  if (p.depth && t.level !== 2) f.push([p.depth * (t.level - 2) * 0.5, t.level === 3 ? 'deep' : 'accessible']);
+  if (p.live && e.recorded != null) f.push([p.live * (e.recorded ? -0.5 : 0.5), e.recorded ? 'recorded' : 'notRecorded']);
   return f;
 }
 
@@ -45,12 +28,11 @@ export function matchScores(cat: Catalog, p: Record<string, number>) {
   return m;
 }
 
-export function reasons(cat: Catalog, e: Talk, p: Record<string, number>) {
-  return factors(cat, e, p)
+/** the three strongest factors */
+export const reasons = (cat: Catalog, e: Talk, p: Record<string, number>) =>
+  factors(cat, e, p)
     .sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))
-    .slice(0, 3)
-    .map(([v, n]) => `${v > 0 ? '+' : '−'} ${n}`);
-}
+    .slice(0, 3);
 
 // ---------- duel engine: replay decisions, find the next clash ----------
 export type OutWhy = 'low' | 'drop' | 'no' | 'neither' | 'lost';
@@ -142,12 +124,16 @@ export interface RestItem {
   e: Talk;
   /** planned talks it clashes with */
   clash: Talk[];
-  why: string;
+}
+export interface GoneItem {
+  e: Talk;
+  why: OutWhy;
+  other?: Talk;
 }
 export interface DayPlan {
   pick: Talk[];
   rest: RestItem[];
-  gone: { e: Talk; why: string }[];
+  gone: GoneItem[];
   open: number;
   max: number;
 }
@@ -189,27 +175,13 @@ export function makePlan(cat: Catalog, match: Record<string, number>, s: PlanSta
     const rest = dayAlive
       .filter((e) => !pick.includes(e))
       .sort((a, b) => ms(a.start) - ms(b.start))
-      .map((e) => {
-        const clash = pick.filter((x) => overlap(x, e, st.buf));
-        const why = clash.length
-          ? `Clashes with “${clash[0].title}” (${hm(clash[0].start)}–${hm(clash[0].end)})`
-          : `Day limit of ${K}; the planned ones matched you better or won more duels`;
-        return { e, clash, why };
-      });
+      .map((e) => ({ e, clash: pick.filter((x) => overlap(x, e, st.buf)) }));
     const gone = st.play
       .filter((e) => e.day === day.n && st.out.has(e.id))
       .sort((a, b) => ms(a.start) - ms(b.start))
       .map((e) => {
         const o = st.out.get(e.id)!;
-        const other = o.other ? cat.byId[o.other] : undefined;
-        const why = {
-          lost: `Lost to “${other?.title}”`,
-          neither: `You passed on both this and “${other?.title}”`,
-          no: 'You said not for me',
-          drop: 'Removed from the plan',
-          low: `Below your ${s.set.min}% match cut-off (${match[e.id]}%)`,
-        }[o.why];
-        return { e, why };
+        return { e, why: o.why, other: o.other ? cat.byId[o.other] : undefined };
       });
     res[day.n] = { pick, rest, gone, open: st.left[day.n], max: K };
   }
