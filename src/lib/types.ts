@@ -91,6 +91,8 @@ export interface PlanState {
 
 export interface Friend {
   id: string;
+  /** the sharer's own device id (from their code), so a later code updates them even after a rename */
+  pid?: string;
   name: string;
   state: PlanState;
   added: string;

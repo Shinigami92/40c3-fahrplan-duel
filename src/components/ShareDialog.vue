@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { m } from '../i18n';
-import { cat, planSize, shareDialog } from '../lib/model';
-import { backupJson, decodeShare, encodeShare, readBackup, shareLink, type Backup, type Shared } from '../lib/share';
+import { cat, planned, planSize, shareDialog } from '../lib/model';
+import { backupJson, decodeShare, encodePlan, encodeShare, readBackup, shareLink, type Backup, type Shared } from '../lib/share';
 import { friends, me, profile, replaceState, snapshot } from '../lib/store';
 import { downloadFile } from '../lib/ics';
 import { uid } from '../lib/util';
 import Modal from './Modal.vue';
+import QrCode from './QrCode.vue';
 
 const code = ref('');
 const notice = ref<{ msg: string; undo?: () => void; bad?: boolean } | null>(null);
@@ -22,11 +23,13 @@ watch(
   (on) => {
     if (!on) return;
     clearTimeout(encTimer);
-    encTimer = setTimeout(async () => (code.value = await encodeShare(me, profile.name.trim())), 150);
+    encTimer = setTimeout(async () => (code.value = await encodeShare(me, profile.name.trim(), profile.id)), 150);
   },
   { immediate: true },
 );
 const link = computed(() => (code.value ? shareLink(code.value) : ''));
+/** The QR code carries only the planned talks: a full code is too dense to scan from a screen. */
+const qrLink = computed(() => (shareDialog.open && planned.value.size ? shareLink(encodePlan([...planned.value], profile.name.trim(), profile.id)) : ''));
 const canShare = typeof navigator.share === 'function';
 
 async function copy(text: string, done: string) {
@@ -52,11 +55,24 @@ const input = ref('');
 const preview = ref<Shared | null>(null);
 const friendName = ref('');
 const previewTalks = computed(() => (preview.value ? planSize(preview.value.state) : 0));
-const existing = computed(() => friends.value.find((f) => f.name.toLowerCase() === (friendName.value.trim() || preview.value?.name || '').toLowerCase()));
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Your own code (another device of yours, or your own QR scanned). */
+const isMine = computed(() => !!preview.value?.pid && preview.value.pid === profile.id);
+/** The friend this code updates: same device id, or, for older codes without one, the same name. */
+const existing = computed(() => {
+  const p = preview.value;
+  if (!p) return undefined;
+  if (p.pid) return friends.value.find((f) => f.pid === p.pid);
+  return friends.value.find((f) => same(f.name, friendName.value || p.name));
+});
+/** Another friend already has this name. */
+const taken = (name: string) => friends.value.some((f) => same(f.name, name) && f.id !== existing.value?.id);
+const nameTaken = computed(() => !!friendName.value.trim() && taken(friendName.value));
 
+// also when a link is opened while the dialog is already up
 watch(
-  () => shareDialog.open,
-  (open) => {
+  () => [shareDialog.open, shareDialog.code] as const,
+  ([open]) => {
     notice.value = null;
     if (open && shareDialog.code) {
       input.value = shareDialog.code;
@@ -71,7 +87,11 @@ async function read() {
   if (!input.value.trim()) return;
   try {
     preview.value = await decodeShare(input.value, cat.value);
-    friendName.value = preview.value.name;
+    // a different person with a name you already use: suggest "Alex 2" instead of replacing Alex
+    const base = preview.value.name;
+    let name = base;
+    for (let i = 2; name && taken(name); i++) name = `${base} ${i}`;
+    friendName.value = name;
     notice.value = null;
   } catch (err) {
     fail(err);
@@ -80,10 +100,10 @@ async function read() {
 function addFriend() {
   const p = preview.value;
   const name = friendName.value.trim();
-  if (!p || !name) return;
+  if (!p || !name || nameTaken.value || isMine.value) return;
   const before = friends.value.slice();
   const old = existing.value;
-  const f = { id: old?.id ?? uid(), name, state: p.state, added: new Date().toISOString() };
+  const f = { id: old?.id ?? uid(), ...(p.pid ? { pid: p.pid } : {}), name, state: p.state, added: new Date().toISOString() };
   friends.value = old ? friends.value.map((x) => (x.id === f.id ? f : x)) : [...friends.value, f];
   say(t.value.friendAdded(name, !!old), () => (friends.value = before));
   clearImport();
@@ -112,7 +132,7 @@ function removeFriend(id: string) {
 
 // ---------- backup file ----------
 function downloadBackup() {
-  downloadFile(`40c3-duel-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson({ name: profile.name, state: snapshot(), friends: friends.value }), 'application/json');
+  downloadFile(`40c3-duel-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson({ name: profile.name, pid: profile.id, state: snapshot(), friends: friends.value }), 'application/json');
   say(t.value.backupDownloaded);
 }
 const pendingBackup = ref<Backup | null>(null);
@@ -133,6 +153,7 @@ function restore() {
   const before = { state: snapshot(), name: profile.name, friends: friends.value.slice() };
   replaceState(b.state);
   profile.name = b.name;
+  if (b.pid) profile.id = b.pid;
   friends.value = b.friends;
   pendingBackup.value = null;
   say(t.value.restored, () => {
@@ -168,6 +189,13 @@ function restore() {
           <button class="btn flex-[1_1_140px]" :class="canShare ? 'btn-alt' : 'btn-pick'" :disabled="!code" @click="copy(link, t.linkCopied)">{{ t.copyLink }}</button>
           <button class="btn btn-alt flex-[1_1_140px]" :disabled="!code" @click="copy(code, t.codeCopied)">{{ t.copyCode }}</button>
         </div>
+        <div class="bg-soft mt-3 flex flex-col items-center gap-3 rounded-2xl p-4 text-center sm:flex-row sm:items-center sm:text-left">
+          <QrCode v-if="qrLink" :text="qrLink" :label="t.qrLabel" class="size-52 shrink-0 sm:size-44" />
+          <div>
+            <p class="font-semibold">{{ t.qrTitle }}</p>
+            <p class="text-mute text-sm">{{ qrLink ? t.qrText(planned.size) : t.qrEmpty }}</p>
+          </div>
+        </div>
         <details class="mt-2" :open="showCode">
           <summary class="text-like flex min-h-11 cursor-pointer items-center text-sm font-semibold">{{ t.showCode(code.length) }}</summary>
           <textarea class="field h-28 font-mono text-xs break-all" readonly :value="code" :aria-label="t.codeLabel" @focus="($event.target as HTMLTextAreaElement).select()" />
@@ -181,14 +209,28 @@ function restore() {
         <button class="btn btn-alt mt-2 w-full" :disabled="!input.trim()" @click="read">{{ t.read }}</button>
         <div v-if="preview" class="bg-soft mt-3 rounded-2xl p-4">
           <p class="font-semibold">{{ t.whosePlan(preview.name) }}</p>
-          <p class="text-mute mb-3 text-sm">{{ t.previewStats(previewTalks, preview.state.dec.length) }}</p>
-          <label class="mb-1 block text-sm font-semibold" for="friend-name">{{ t.friendName }}</label>
-          <input id="friend-name" v-model="friendName" class="field bg-card mb-3" maxlength="40" :placeholder="t.friendPlaceholder" />
-          <div class="flex flex-wrap gap-2">
-            <button class="btn btn-pick flex-[1_1_180px]" :disabled="!friendName.trim()" @click="addFriend">{{ existing ? t.updateFriend(existing.name) : t.addFriend }}</button>
-            <button class="btn btn-alt flex-[1_1_180px]" @click="useAsMine">{{ t.useAsMine }}</button>
+          <p class="text-mute mb-3 text-sm">{{ preview.snapshot ? t.snapshotStats(previewTalks) : t.previewStats(previewTalks, preview.state.dec.length) }}</p>
+          <p v-if="isMine" class="mb-3 text-sm font-medium">{{ t.ownCode }}</p>
+          <template v-else>
+            <label class="mb-1 block text-sm font-semibold" for="friend-name">{{ t.friendName }}</label>
+            <input
+              id="friend-name"
+              v-model="friendName"
+              class="field bg-card"
+              maxlength="40"
+              :placeholder="t.friendPlaceholder"
+              :aria-invalid="nameTaken"
+              :aria-describedby="nameTaken ? 'friend-name-taken' : undefined"
+            />
+            <p v-if="nameTaken" id="friend-name-taken" class="text-nope mt-1 text-sm font-medium">{{ t.nameTaken(friendName.trim()) }}</p>
+          </template>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button v-if="!isMine" class="btn btn-pick flex-[1_1_180px]" :disabled="!friendName.trim() || nameTaken" @click="addFriend">
+              {{ existing ? t.updateFriend(existing.name) : t.addFriend }}
+            </button>
+            <button v-if="!preview.snapshot" class="btn flex-[1_1_180px]" :class="isMine ? 'btn-pick' : 'btn-alt'" @click="useAsMine">{{ t.useAsMine }}</button>
           </div>
-          <p class="text-mute mt-2 text-xs">{{ t.useAsMineNote }}</p>
+          <p v-if="!preview.snapshot" class="text-mute mt-2 text-xs">{{ t.useAsMineNote }}</p>
         </div>
       </section>
 

@@ -11,6 +11,8 @@ Plan your [40C3](https://fahrplan.events.ccc.de/congress/2026/fahrplan/) talks h
 4. **Export.** `.ics` file for all planned talks, or a Google Calendar link per talk.
 5. **Share & import.** One link or copyable code holds all your decisions and preferences (compressed, about 2 KB). Use it to
    move to another device, or send it to friends: add them as a friend and their planned talks show up as badges in your duels and plan.
+   The share dialog also shows a QR code with just your planned talks, small enough to scan from a phone screen.
+   Each device has a random id in its codes, so a newer code from the same person updates them (even after a rename), and a different person with a name you already use gets a different name.
    A backup file (JSON) saves everything, friends included.
 6. **German and English.** Follows the browser language; the DE/EN button in the header switches and remembers it. Talk titles and abstracts stay in the language the speakers wrote them in.
 7. **Accessible.** Works with screen readers and keyboard only: focus follows each decision, the next pair is announced, talk titles carry their language so they are pronounced right, and single-key shortcuts can be turned off. Checked with axe-core (WCAG 2.2 AA, no violations).

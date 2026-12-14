@@ -1,5 +1,6 @@
 import { reactive, ref, watch } from 'vue';
 import type { Decision, Friend, PlanState, Settings } from './types';
+import { uid } from './util';
 
 const KEY = '40c3-duel-v2';
 
@@ -7,6 +8,15 @@ export const defaultSettings = (): Settings => ({ max: 4, dayMax: {}, buf: 0, mi
 export const defaultState = (): PlanState => ({ dec: [], pin: [], set: defaultSettings() });
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 300;
+/** ids that identify a person across shares */
+export const isPid = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{4,64}$/.test(v);
+export const sanitizeFriend = (f: Friend): Friend => ({
+  id: String(f.id ?? uid()),
+  ...(isPid(f.pid) ? { pid: f.pid } : {}),
+  name: f.name.slice(0, 40),
+  added: String(f.added ?? ''),
+  state: sanitizeState(f.state),
+});
 const num = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : dflt);
 const strList = (v: unknown) => (Array.isArray(v) ? v.filter(isStr) : null);
 
@@ -65,29 +75,30 @@ function load() {
       return {
         state: sanitizeState(o.state),
         name: typeof o.name === 'string' ? o.name.slice(0, 40) : '',
+        id: isPid(o.id) ? o.id : uid(),
         friends: Array.isArray(o.friends)
           ? o.friends
               .filter((f: Friend) => f && isStr(f.id) && typeof f.name === 'string')
-              .map((f: Friend) => ({ id: f.id, name: f.name.slice(0, 40), added: String(f.added ?? ''), state: sanitizeState(f.state) }))
+              .map(sanitizeFriend)
           : [],
       };
     }
   } catch {
     /* private mode or broken data: start fresh */
   }
-  return { state: defaultState(), name: '', friends: [] as Friend[] };
+  return { state: defaultState(), name: '', id: uid(), friends: [] as Friend[] };
 }
 
 const initial = load();
 /** Your own decisions and settings. */
 export const me = reactive<PlanState>(initial.state);
-/** Shown to friends when you share. */
-export const profile = reactive({ name: initial.name });
+/** Shown to friends when you share. The id is random, made once per device, and lets friends recognise a newer code from you. */
+export const profile = reactive({ name: initial.name, id: initial.id });
 export const friends = ref<Friend[]>(initial.friends);
 
 export function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ state: me, name: profile.name, friends: friends.value }));
+    localStorage.setItem(KEY, JSON.stringify({ state: me, name: profile.name, id: profile.id, friends: friends.value }));
   } catch {
     /* storage full or disabled */
   }
