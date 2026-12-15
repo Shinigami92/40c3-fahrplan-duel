@@ -131,7 +131,7 @@ const fetched = computed(() => dateTime(cat.value.fetched));
             <h2 class="mb-1 text-[22px]">{{ m.start.bestTitle }}</h2>
             <ol>
               <li v-for="e in best" :key="e.id" class="border-line grid grid-cols-[3.2em_minmax(0,1fr)] gap-2.5 border-t py-2 text-[15px] first:border-t-0">
-                <b class="font-display text-like">{{ match[e.id] }}%<span class="sr-only"> {{ m.match }}</span></b>
+                <b class="font-display text-like">{{ match[e.id] }}%<span class="sr-only">{{ ` ${m.match}` }}</span></b>
                 <button class="text-left hover:underline" @click="openTalk(e)">
                   <span :lang="langTag(e.language)">{{ e.title }}</span>
                   <small class="text-mute block text-[13px]">{{ m.day(e.day, hm(e.start)) }} · {{ why(e).join(' · ') || e.track }}</small>

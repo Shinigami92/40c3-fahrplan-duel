@@ -44,7 +44,7 @@ const lang = computed(() => langTag(props.talk.language));
     <p class="order-first flex justify-between gap-2.5 px-4 py-2 text-[13px] font-semibold text-[#14110f]" :style="{ background: talk.color }">
       <span class="truncate">{{ talk.track }}</span>
       <span class="flex items-center gap-1 whitespace-nowrap"
-        ><span>{{ hm(talk.start) }}<span aria-hidden="true">–</span><span class="sr-only"> {{ m.common.to }} </span>{{ hm(talk.end) }} · {{ talk.room }} · <LangTag :lang="talk.language" /></span>
+        ><span>{{ hm(talk.start) }}<span aria-hidden="true">–</span><span class="sr-only">{{ ` ${m.common.to} ` }}</span>{{ hm(talk.end) }} · {{ talk.room }} · <LangTag :lang="talk.language" /></span>
         <span v-if="talk.recorded != null" :title="talk.recorded ? m.common.recorded : m.common.notRecorded"
           ><RecIcon :off="!talk.recorded" /><span class="sr-only">, {{ talk.recorded ? m.common.recorded : m.common.notRecorded }}</span></span
         >

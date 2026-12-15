@@ -19,7 +19,7 @@ defineProps<{ talk: Talk; note?: string; actions?: SheetAction[] }>();
         ><i class="mr-1.5 inline-block size-2.5 rounded-full align-[1px]" :style="{ background: talk.color }" /><span :lang="langTag(talk.language)">{{ talk.title }}</span></span
       >
       <span class="text-mute block text-xs"
-        >{{ match[talk.id] }}%<span class="sr-only"> {{ m.match }}</span> · {{ talk.room }} · <LangTag :lang="talk.language" /><template v-if="talk.recorded === false">
+        >{{ match[talk.id] }}%<span class="sr-only">{{ ` ${m.match}` }}</span> · {{ talk.room }} · <LangTag :lang="talk.language" /><template v-if="talk.recorded === false">
           · <span class="text-live">{{ m.common.notRecordedShort }}</span></template
         ><template v-if="note"> · {{ note }}</template></span
       >

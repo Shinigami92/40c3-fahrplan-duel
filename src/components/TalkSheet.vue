@@ -27,7 +27,7 @@ const run = (fn: () => void) => {
       </div>
       <div class="overflow-auto overscroll-contain px-[18px] py-4">
         <div class="text-mute flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          <b class="text-ink">{{ hm(t.start) }}<span aria-hidden="true">–</span><span class="sr-only"> {{ m.common.to }} </span>{{ hm(t.end) }}</b><span>{{ t.room }}</span><span>{{ m.langName[t.language] ?? t.language }}</span><span>{{ m.minutes(t.duration) }}</span>
+          <b class="text-ink">{{ hm(t.start) }}<span aria-hidden="true">–</span><span class="sr-only">{{ ` ${m.common.to} ` }}</span>{{ hm(t.end) }}</b><span>{{ t.room }}</span><span>{{ m.langName[t.language] ?? t.language }}</span><span>{{ m.minutes(t.duration) }}</span>
         </div>
         <h2 class="mt-1 mb-2 text-[26px] [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ t.title }}</h2>
         <MatchLine :talk="t" />

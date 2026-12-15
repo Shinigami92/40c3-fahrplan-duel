@@ -126,7 +126,7 @@ watch(cur, async (c, old) => {
         <DuelCard :key="cur[0].id" :talk="cur[0]" :state="anim[cur[0].id] ?? ''" key-hint="←" keys="ArrowLeft 1" title-id="duel-a" @pick="choose(cur[0].id)" @no="notForMe(cur[0].id)" @info="info(cur[0])" />
       </div>
       <div class="mx-auto flex w-full max-w-[620px] items-center justify-center gap-1.5 md:w-36 md:flex-col md:justify-center md:gap-2.5">
-        <button class="btn btn-ghost min-h-11 w-[42px] shrink-0 p-0 md:order-5 md:w-full" :disabled="!me.dec.length" :aria-label="m.duel.undoLast" :aria-keyshortcuts="shortcuts ? 'Backspace' : undefined" :title="m.duel.undoTitle" @click="undo">
+        <button class="btn btn-ghost min-h-11 w-[42px] shrink-0 p-0 md:order-5 md:w-full md:text-sm" :disabled="!me.dec.length" :aria-label="m.duel.undoLast" :aria-keyshortcuts="shortcuts ? 'Backspace' : undefined" :title="m.duel.undoTitle" @click="undo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
             <path d="M9 14 4 9l5-5" />
             <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
