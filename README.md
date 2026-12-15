@@ -58,6 +58,7 @@ Stack: Vue 3, Vue Router (hash mode), Tailwind CSS 4, Vite, vite-plugin-pwa. The
   - Fahrplan grid + event pages: times, rooms, tracks, abstracts, speakers with bio and photo (resized to 160 px with Pillow, macOS `sips` or ImageMagick, whichever is available)
   - [hub schedule](https://events.ccc.de/congress/2026/hub/de/schedule/) filtered by `recorded:1` / `recorded:0`: recording status
   - hub event pages for hub-only events (live music, readings and shows on *Späti x Komona*; off by default under *Stages*)
+- `public/data/ids.json` gives every talk a stable number (append-only; the scraper adds new talks at the end and never reuses a number). Share codes and QR codes refer to talks by it, so old codes keep working when the Fahrplan changes. Don't reorder or delete entries.
 - `public/data/tags.json` was tagged by hand from each talk's title and abstract: `topics` (first = main topic), `ai` stance from -2 (strongly critical)
   to 2 (enthusiastic), `null` if the talk isn't about AI, and `level` 1–3. Talks missing from it fall back to their track.
 

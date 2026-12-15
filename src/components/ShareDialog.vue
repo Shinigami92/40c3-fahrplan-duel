@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { m } from '../i18n';
 import { cat, planned, planSize, shareDialog } from '../lib/model';
 import { backupJson, decodeShare, encodePlan, encodeShare, readBackup, shareLink, type Backup, type Shared } from '../lib/share';
-import { friends, me, profile, replaceState, snapshot } from '../lib/store';
+import { friends, me, pidKey, profile, replaceState, snapshot } from '../lib/store';
 import { downloadFile } from '../lib/ics';
 import { uid } from '../lib/util';
 import Modal from './Modal.vue';
@@ -23,13 +23,18 @@ watch(
   (on) => {
     if (!on) return;
     clearTimeout(encTimer);
-    encTimer = setTimeout(async () => (code.value = await encodeShare(me, profile.name.trim(), profile.id)), 150);
+    encTimer = setTimeout(async () => (code.value = await encodeShare(cat.value, me, profile.name.trim(), profile.id)), 150);
   },
   { immediate: true },
 );
 const link = computed(() => (code.value ? shareLink(code.value) : ''));
 /** The QR code carries only the planned talks: a full code is too dense to scan from a screen. */
-const qrLink = computed(() => (shareDialog.open && planned.value.size ? shareLink(encodePlan([...planned.value], profile.name.trim(), profile.id)) : ''));
+const qrFull = ref(false);
+const qrLink = computed(() => {
+  if (!shareDialog.open) return '';
+  if (qrFull.value) return link.value;
+  return planned.value.size ? shareLink(encodePlan(cat.value, [...planned.value], profile.name.trim(), profile.id)) : '';
+});
 const canShare = typeof navigator.share === 'function';
 
 async function copy(text: string, done: string) {
@@ -57,12 +62,12 @@ const friendName = ref('');
 const previewTalks = computed(() => (preview.value ? planSize(preview.value.state) : 0));
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Your own code (another device of yours, or your own QR scanned). */
-const isMine = computed(() => !!preview.value?.pid && preview.value.pid === profile.id);
+const isMine = computed(() => !!preview.value?.pid && pidKey(preview.value.pid) === pidKey(profile.id));
 /** The friend this code updates: same device id, or, for older codes without one, the same name. */
 const existing = computed(() => {
   const p = preview.value;
   if (!p) return undefined;
-  if (p.pid) return friends.value.find((f) => f.pid === p.pid);
+  if (p.pid) return friends.value.find((f) => pidKey(f.pid) === pidKey(p.pid));
   return friends.value.find((f) => same(f.name, friendName.value || p.name));
 });
 /** Another friend already has this name. */
@@ -189,12 +194,18 @@ function restore() {
           <button class="btn flex-[1_1_140px]" :class="canShare ? 'btn-alt' : 'btn-pick'" :disabled="!code" @click="copy(link, t.linkCopied)">{{ t.copyLink }}</button>
           <button class="btn btn-alt flex-[1_1_140px]" :disabled="!code" @click="copy(code, t.codeCopied)">{{ t.copyCode }}</button>
         </div>
-        <div class="bg-soft mt-3 flex flex-col items-center gap-3 rounded-2xl p-4 text-center sm:flex-row sm:items-center sm:text-left">
-          <QrCode v-if="qrLink" :text="qrLink" :label="t.qrLabel" class="size-52 shrink-0 sm:size-44" />
-          <div>
-            <p class="font-semibold">{{ t.qrTitle }}</p>
-            <p class="text-mute text-sm">{{ qrLink ? t.qrText(planned.size) : t.qrEmpty }}</p>
+        <div class="bg-soft mt-3 rounded-2xl p-4">
+          <div class="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:text-left">
+            <QrCode v-if="qrLink" :text="qrLink" :label="t.qrLabel" class="shrink-0" :class="qrFull ? 'w-full max-w-72 sm:size-60' : 'size-52 sm:size-44'" />
+            <div>
+              <p class="font-semibold">{{ qrFull ? t.qrFullTitle : t.qrTitle }}</p>
+              <p class="text-mute text-sm">{{ qrFull ? t.qrFullText(me.dec.length) : qrLink ? t.qrText(planned.size) : t.qrEmpty }}</p>
+            </div>
           </div>
+          <label class="mt-3 flex min-h-11 items-center gap-2.5 text-sm font-medium">
+            <input v-model="qrFull" type="checkbox" class="size-5 shrink-0 accent-(--color-like)" />
+            {{ t.qrFull }}
+          </label>
         </div>
         <details class="mt-2" :open="showCode">
           <summary class="text-like flex min-h-11 cursor-pointer items-center text-sm font-semibold">{{ t.showCode(code.length) }}</summary>

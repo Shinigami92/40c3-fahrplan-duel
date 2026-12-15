@@ -10,6 +10,8 @@ export const defaultState = (): PlanState => ({ dec: [], pin: [], opt: [], set: 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 300;
 /** ids that identify a person across shares */
 export const isPid = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{4,64}$/.test(v);
+/** Share codes carry the first 12 characters of a device id; compare ids by that. */
+export const pidKey = (pid?: string) => pid?.slice(0, 12);
 export const sanitizeFriend = (f: Friend): Friend => ({
   id: String(f.id ?? uid()),
   ...(isPid(f.pid) ? { pid: f.pid } : {}),

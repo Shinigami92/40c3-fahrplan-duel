@@ -6,3 +6,4 @@ dev-dist
 
 # personal backups downloaded from the app
 40c3-duel-backup-*.json
+__pycache__/

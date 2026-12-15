@@ -1,12 +1,12 @@
+import { pack, unpack } from './codec';
 import type { Catalog, Decision, Friend, PlanState } from './types';
-import { defaultSettings, isPid, sanitizeFriend, sanitizeSettings, sanitizeState } from './store';
+import { defaultSettings, isPid, pidKey, sanitizeFriend, sanitizeSettings, sanitizeState } from './store';
 import { hash } from './util';
 
 /**
  * Share codes: your decisions, hand-added talks and settings as one copyable string.
- * Talk ids are shortened to a base36 hash of the slug, decisions to short tokens,
- * then the JSON is deflated and base64url-encoded. "z" = deflated, "j" = plain (no CompressionStream).
- * "p" = plan snapshot: only the planned talks, small enough for a QR code that phones scan easily.
+ * Current: "b" = binary (see codec.ts), "c" = the same, deflated when that is shorter; base64url.
+ * Still read, from older links: "z"/"j" = JSON with hashed talk ids (deflated/plain), "p" = JSON plan snapshot.
  */
 /** Errors carry a message key (see share.errors in src/i18n). */
 export interface Shared {
@@ -19,13 +19,6 @@ export interface Shared {
 }
 
 const short = (id: string) => hash(id).toString(36);
-
-function packDec(d: Decision) {
-  if ('maybe' in d) return `${short(d.maybe[0])}.${short(d.maybe[1])}.m`;
-  if ('back' in d) return `${short(d.back)}.k`;
-  if ('out' in d) return `${short(d.out)}.${d.drop ? 'd' : 'o'}`;
-  return `${short(d.a)}.${short(d.b)}.${d.w === null ? 0 : d.w === d.a ? 1 : 2}`;
-}
 
 function unpackDec(tok: string, id: (s: string) => string | undefined): Decision | null {
   const [x, y, z] = tok.split('.');
@@ -52,27 +45,48 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await res.arrayBuffer());
 }
 
-export async function encodeShare(state: PlanState, name: string, pid: string) {
-  const json = JSON.stringify({ v: 1, n: name || undefined, i: pid, d: state.dec.map(packDec).join(' '), p: state.pin.map(short), o: state.opt.length ? state.opt.map(short) : undefined, s: state.set });
-  const bytes = new TextEncoder().encode(json);
-  if (typeof CompressionStream === 'function') return `z${b64url(await pipe(bytes, new CompressionStream('deflate-raw')))}`;
-  return `j${b64url(bytes)}`;
+export async function encodeShare(cat: Catalog, state: PlanState, name: string, pid: string) {
+  const bytes = pack(cat, { name, pid: pidKey(pid) ?? '', state });
+  if (typeof CompressionStream === 'function') {
+    const z = await pipe(bytes, new CompressionStream('deflate-raw'));
+    if (z.length < bytes.length) return `c${b64url(z)}`;
+  }
+  return `b${b64url(bytes)}`;
 }
 
-/** Planned talk ids only: for the QR code. */
-export const encodePlan = (ids: string[], name: string, pid: string) =>
-  `p${b64url(new TextEncoder().encode(JSON.stringify({ v: 1, n: name || undefined, i: pid, p: ids.map(short).join('.') })))}`;
+/** Planned talks only: for the QR code. */
+export const encodePlan = (cat: Catalog, ids: string[], name: string, pid: string) => `b${b64url(pack(cat, { name, pid: pidKey(pid) ?? '', plan: ids }))}`;
+
+/** Exactly these talks: pin them, cap each day at its count, and let every stage through. */
+function planState(cat: Catalog, ids: string[]): PlanState {
+  const pin = [...new Set(ids)];
+  const dayMax = Object.fromEntries(cat.days.map((d) => [d.n, pin.filter((x) => cat.byId[x].day === d.n).length]));
+  return { dec: [], pin, opt: [], set: { ...defaultSettings(), dayMax, rooms: [...cat.rooms] } };
+}
 
 /** The code itself, or anything containing it (a share link, text around it). */
 export function extractCode(input: string) {
   const s = input.trim();
-  const m = s.match(/import\/([zjp][A-Za-z0-9_-]+)/) ?? s.match(/^([zjp][A-Za-z0-9_-]{8,})$/);
+  const m = s.match(/import\/([bczjp][A-Za-z0-9_-]+)/) ?? s.match(/^([bczjp][A-Za-z0-9_-]{8,})$/);
   return m?.[1] ?? null;
 }
 
 export async function decodeShare(input: string, cat: Catalog): Promise<Shared> {
   const code = extractCode(input);
   if (!code) throw new Error('notCode');
+  if (code[0] === 'b' || code[0] === 'c') {
+    let p;
+    try {
+      const raw = unb64url(code.slice(1));
+      p = unpack(cat, code[0] === 'c' ? await pipe(raw, new DecompressionStream('deflate-raw')) : raw);
+    } catch (err) {
+      throw new Error((err as Error).message === 'newer' ? 'newer' : 'damaged');
+    }
+    const pid = isPid(p.pid) ? p.pid : undefined;
+    const name = p.name.slice(0, 40);
+    if (p.plan) return { name, pid, snapshot: true, state: planState(cat, p.plan) };
+    return { name, pid, state: sanitizeState(p.state) };
+  }
   let o: { v?: number; n?: unknown; i?: unknown; d?: unknown; p?: unknown; o?: unknown; s?: unknown };
   try {
     const raw = unb64url(code.slice(1));
@@ -87,10 +101,8 @@ export async function decodeShare(input: string, cat: Catalog): Promise<Shared> 
   const name = typeof o.n === 'string' ? o.n.slice(0, 40) : '';
   const pid = isPid(o.i) ? o.i : undefined;
   if (code[0] === 'p') {
-    // exactly these talks: pin them, cap each day at its count, and let every stage through
-    const pin = typeof o.p === 'string' ? [...new Set(o.p.split('.').map(id).filter((x): x is string => !!x))] : [];
-    const dayMax = Object.fromEntries(cat.days.map((d) => [d.n, pin.filter((x) => cat.byId[x].day === d.n).length]));
-    return { name, pid, snapshot: true, state: { dec: [], pin, opt: [], set: { ...defaultSettings(), dayMax, rooms: [...cat.rooms] } } };
+    const pin = typeof o.p === 'string' ? o.p.split('.').map(id).filter((x): x is string => !!x) : [];
+    return { name, pid, snapshot: true, state: planState(cat, pin) };
   }
   const dec = typeof o.d === 'string' && o.d ? o.d.split(' ').map((t) => unpackDec(t, id)) : [];
   return {

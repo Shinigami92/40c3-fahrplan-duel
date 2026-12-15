@@ -30,6 +30,7 @@ HUB_SCHEDULE = HUB + "/congress/2026/hub/de/schedule/"
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"  # served as-is by Vite / GitHub Pages
 OUT = PUBLIC / "data" / "schedule.json"
+IDS = PUBLIC / "data" / "ids.json"  # append-only: event slug -> stable number used in share codes
 AVATARS = PUBLIC / "data" / "avatars"
 HUB_COLOR = "#ff8f6b"  # hub-only events have no Fahrplan track colour
 TZ = timezone(timedelta(hours=1))  # Hamburg in December = CET, no DST
@@ -251,6 +252,21 @@ def save_avatars(events):
     print(f"avatars: {len(jobs)} downloaded, {len(list(AVATARS.iterdir()))} on disk")
 
 
+def number_events(events):
+    """Give every event a small number that never changes; share codes refer to talks by it.
+    ids.json only ever grows, so codes stay valid when talks are added, moved or cancelled."""
+    ids = json.loads(IDS.read_text()) if IDS.exists() else []
+    seen = {x: i for i, x in enumerate(ids)}
+    out = []
+    for e in events:
+        if e["id"] not in seen:
+            seen[e["id"]] = len(ids)
+            ids.append(e["id"])
+        out.append({"id": e["id"], "n": seen[e["id"]], **{k: v for k, v in e.items() if k not in ("id", "n")}})
+    IDS.write_text("[\n" + ",\n".join(json.dumps(x, ensure_ascii=False) for x in ids) + "\n]\n")
+    return out
+
+
 def main():
     print("fetching overview…")
     events = parse_index(get(INDEX))
@@ -291,6 +307,7 @@ def main():
 
     save_avatars(events)
     events.sort(key=lambda e: (e["start"], e["room"]))
+    events = number_events(events)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     head = {
         "conference": "40C3",

@@ -7,6 +7,8 @@ export interface Person {
 
 export interface Talk {
   id: string;
+  /** stable number for share codes (public/data/ids.json) */
+  n: number;
   url: string;
   title: string;
   speakers: string;
