@@ -1,5 +1,6 @@
 import { computed, reactive, shallowRef } from 'vue';
 import { m } from '../i18n';
+import { minute } from './clock';
 import { catalog } from './data';
 import { makePlan, matchScores, overlap, reasons, replay } from './engine';
 import { friends, me, snapshot } from './store';
@@ -15,7 +16,7 @@ function planFor(s: PlanState) {
 }
 
 export const match = computed(() => matchScores(cat.value, me.set.p));
-export const st = computed(() => replay(cat.value, match.value, me));
+export const st = computed(() => replay(cat.value, match.value, me, minute.value));
 export const plan = computed(() => makePlan(cat.value, match.value, me, st.value));
 export const planned = computed(() => new Set(cat.value.days.flatMap((d) => plan.value[d.n].pick.map((e) => e.id))));
 /** "On the fly" talks that are not in the plan right now, by start time. */

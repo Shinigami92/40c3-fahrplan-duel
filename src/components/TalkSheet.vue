@@ -2,10 +2,12 @@
 import { computed } from 'vue';
 import type { Person } from '../lib/types';
 import { dayLabel, m } from '../i18n';
+import { minsUntil, phase } from '../lib/clock';
 import { planned, sheet, toggleOpt } from '../lib/model';
 import { me } from '../lib/store';
 import { hm, langTag, paragraphs } from '../lib/util';
 import Face from './Face.vue';
+import LiveBadge from './LiveBadge.vue';
 import FlyIcon from './FlyIcon.vue';
 import Friends from './Friends.vue';
 import MatchLine from './MatchLine.vue';
@@ -32,6 +34,8 @@ const run = (fn: () => void) => {
           <b class="text-ink">{{ hm(t.start) }}<span aria-hidden="true">–</span><span class="sr-only">{{ ` ${m.common.to} ` }}</span>{{ hm(t.end) }}</b><span>{{ t.room }}</span><span>{{ m.langName[t.language] ?? t.language }}</span><span>{{ m.minutes(t.duration) }}</span>
         </div>
         <h2 class="mt-1 mb-2 text-[26px] hyphens-auto [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ t.title }}</h2>
+        <p v-if="phase(t) === 'live'" class="text-like mb-1 flex items-center gap-2 text-sm font-semibold"><LiveBadge /><span><span class="sr-only">{{ ', ' }}</span>{{ m.now.endsIn(m.now.mins(minsUntil(t.end))) }}</span></p>
+        <p v-else-if="phase(t) === 'past'" class="text-mute mb-1 text-sm font-semibold">{{ m.now.ended }}</p>
         <MatchLine :talk="t" />
         <p v-if="t.recorded != null" class="my-2 flex items-center gap-1.5 text-sm" :class="{ 'text-live': !t.recorded }">
           <RecIcon :off="!t.recorded" />{{ t.recorded ? m.sheet.recorded : m.sheet.notRecorded }}

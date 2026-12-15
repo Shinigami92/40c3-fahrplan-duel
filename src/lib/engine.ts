@@ -73,7 +73,8 @@ function mis(list: Talk[], buf: number) {
   return n;
 }
 
-export function replay(cat: Catalog, match: Record<string, number>, s: PlanState): DuelState {
+/** `now` (ms): clashes involving a talk that has ended are no longer asked about or counted. */
+export function replay(cat: Catalog, match: Record<string, number>, s: PlanState, now = 0): DuelState {
   const buf = s.set.buf * 60000;
   const out = new Map<string, Out>();
   const wins: Record<string, number> = {};
@@ -104,6 +105,7 @@ export function replay(cat: Catalog, match: Record<string, number>, s: PlanState
       const U = alive[j];
       if (ms(U.start) >= ms(T.end) + buf) break;
       if (!overlap(T, U, buf)) continue;
+      if (now && (ms(T.end) <= now || ms(U.end) <= now)) continue;
       if (later.has(pairKey(T.id, U.id))) {
         maybes++;
         firstLater ??= [T, U];
@@ -113,7 +115,7 @@ export function replay(cat: Catalog, match: Record<string, number>, s: PlanState
   if (final) next = firstLater;
   const left: Record<number, number> = {};
   for (const d of cat.days) {
-    const a = alive.filter((e) => e.day === d.n);
+    const a = alive.filter((e) => e.day === d.n && !(now && ms(e.end) <= now));
     left[d.n] = a.length - mis(a, buf);
   }
   return { out, wins, alive, play, next, left, final, maybes, buf };

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { m } from '../i18n';
+import { phase } from '../lib/clock';
 import { shortcuts } from '../lib/prefs';
 import type { Talk } from '../lib/types';
 import { hm, langTag } from '../lib/util';
 import Face from './Face.vue';
 import Friends from './Friends.vue';
 import LangTag from './LangTag.vue';
+import LiveBadge from './LiveBadge.vue';
 import MatchLine from './MatchLine.vue';
 import RecIcon from './RecIcon.vue';
 
@@ -32,6 +34,7 @@ const lang = computed(() => langTag(props.talk.language));
           <span class="line-clamp-3 hyphens-auto [overflow-wrap:anywhere] md:line-clamp-none">{{ talk.title }}</span>
         </button>
       </h2>
+      <p v-if="phase(talk) === 'live'" class="mb-1"><LiveBadge /></p>
       <div v-if="people.length" class="mb-1 flex items-center gap-2">
         <span class="flex shrink-0"><Face v-for="p in people.slice(0, 3)" :key="p.name" :person="p" /></span>
         <p class="flex-1 truncate text-sm font-medium">{{ talk.speakers }}</p>

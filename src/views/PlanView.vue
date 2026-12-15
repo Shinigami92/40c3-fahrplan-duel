@@ -5,17 +5,19 @@ import FlyToggle from '../components/FlyToggle.vue';
 import Friends from '../components/Friends.vue';
 import MiniRow from '../components/MiniRow.vue';
 import LangTag from '../components/LangTag.vue';
+import LiveBadge from '../components/LiveBadge.vue';
 import RecIcon from '../components/RecIcon.vue';
 import Stepper from '../components/Stepper.vue';
 import TimeRange from '../components/TimeRange.vue';
 import TopNav from '../components/TopNav.vue';
 import { dayLabel, m } from '../i18n';
 import { overlap, type GoneItem, type RestItem } from '../lib/engine';
+import { minsUntil, now, phase, progress } from '../lib/clock';
 import { buildIcs, downloadFile, gcal } from '../lib/ics';
 import { addTalk, cat, decide, match, onTheFly, openTalk, plan, removeTalk, setDayMax, st, toast, toggleOpt } from '../lib/model';
 import { me } from '../lib/store';
 import type { Talk } from '../lib/types';
-import { langTag, sum } from '../lib/util';
+import { hm, langTag, ms, sum } from '../lib/util';
 
 const router = useRouter();
 const all = computed(() => cat.value.days.flatMap((d) => plan.value[d.n].pick));
@@ -58,6 +60,7 @@ const days = computed(() =>
     const alt = new Map<string, RestItem[]>();
     const free: RestItem[] = [];
     for (const r of p.rest) {
+      if (ms(r.e.end) <= now.value) continue; // too late for those
       if (!r.clash.length) {
         if (!me.opt.includes(r.e.id)) free.push(r);
       }
@@ -72,6 +75,23 @@ const days = computed(() =>
   }),
 );
 const showAllFree = ref<Record<number, boolean>>({});
+
+// ---------- during the congress ----------
+const span = computed(() => [Math.min(...cat.value.events.map((e) => ms(e.start))), Math.max(...cat.value.events.map((e) => ms(e.end)))]);
+/** From three hours before the first talk until the last one ends. */
+const during = computed(() => now.value >= span.value[0] - 3 * 3600e3 && now.value <= span.value[1]);
+const liveNow = computed(() => all.value.filter((e) => phase(e) === 'live'));
+const nextUp = computed(() => all.value.find((e) => ms(e.start) > now.value));
+const flyNow = computed(() => onTheFly.value.filter((e) => ms(e.end) > now.value && ms(e.start) <= now.value + 3600e3));
+/** Days where every talk has ended: shown as one line unless opened. */
+const dayOver = computed(() => Object.fromEntries(cat.value.days.map((d) => [d.n, cat.value.events.filter((e) => e.day === d.n).every((e) => ms(e.end) <= now.value)])));
+const showPast = ref<Record<number, boolean>>({});
+const today = computed(() => (during.value ? cat.value.days.find((d) => !dayOver.value[d.n])?.n : undefined));
+const jumpToday = () => {
+  const h = document.getElementById(`day-${today.value}`);
+  h?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  h?.focus({ preventScroll: true });
+};
 const FREE_LIMIT = 4;
 
 const pinned = (e: Talk) => me.pin.includes(e.id);
@@ -121,6 +141,40 @@ function goneWhy(g: GoneItem) {
         {{ open ? m.plan.open(open) : m.plan.settled }}
       </p>
 
+      <section v-if="during" class="sheet mb-3" aria-labelledby="now-title">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="now-title" class="text-[22px]">{{ m.now.title }}</h2>
+          <button v-if="today" class="text-like min-h-10 text-sm font-semibold" @click="jumpToday">{{ m.now.today }}</button>
+        </div>
+        <ul>
+          <li v-for="e in liveNow" :key="e.id" class="border-line border-t py-2.5 first:border-t-0">
+            <button class="w-full text-left" @click="openTalk(e, planActions(e))">
+              <LiveBadge />{{ ' ' }}<span class="ml-1 font-semibold" :lang="langTag(e.language)">{{ e.title }}</span>
+              <span class="text-mute block text-sm">{{ e.room }} · {{ m.now.endsIn(m.now.mins(minsUntil(e.end))) }}</span>
+              <span class="bg-soft mt-1.5 block h-1.5 overflow-hidden rounded-full" aria-hidden="true"
+                ><span class="bg-like block h-full rounded-full" :style="{ width: `${progress(e)}%` }"
+              /></span>
+            </button>
+          </li>
+          <li v-if="!liveNow.length" class="text-mute py-1 text-[15px]">{{ nextUp ? m.now.nothing : m.now.noneLeft }}</li>
+          <li v-if="nextUp" class="border-line border-t py-2.5">
+            <button class="w-full text-left" @click="openTalk(nextUp, planActions(nextUp))">
+              <span class="text-mute text-xs font-bold tracking-wide uppercase">{{ m.now.next }}</span>
+              <span class="block font-semibold" :lang="langTag(nextUp.language)">{{ nextUp.title }}</span>
+              <span class="text-mute block text-sm">{{ m.now.startsIn(m.now.mins(minsUntil(nextUp.start))) }} · {{ hm(nextUp.start) }} · {{ nextUp.room }}</span>
+            </button>
+          </li>
+        </ul>
+        <template v-if="flyNow.length">
+          <h3 class="border-line mt-1 border-t pt-3 font-sans text-[15px] font-semibold">{{ m.now.fly }}</h3>
+          <ul>
+            <MiniRow v-for="e in flyNow" :key="e.id" :talk="e" :actions="flyActions({ e, clash: [] })">
+              <button class="btn btn-pick btn-sm px-3" :aria-label="m.plan.addAria(e.title)" @click="add(e)">{{ m.plan.add }}</button>
+            </MiniRow>
+          </ul>
+        </template>
+      </section>
+
       <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section class="sheet">
           <h2 class="mb-3 text-[20px]">{{ m.plan.calendar }}</h2>
@@ -147,6 +201,12 @@ function goneWhy(g: GoneItem) {
             <h2 :id="`day-${d.n}`" tabindex="-1" class="text-[22px]">{{ m.day(d.n, dayLabel(d.date)) }}</h2>
             <Stepper :model-value="p.max" :min="0" :label="m.plan.dayLabel(d.n)" @update:model-value="setDayMax(d.n, $event)" />
           </div>
+          <p v-if="dayOver[d.n] && !showPast[d.n]" class="text-mute mt-1 flex flex-wrap items-center gap-x-2 text-sm">
+            {{ m.now.dayOver(p.pick.length) }}
+            <button class="text-like min-h-10 font-semibold" :aria-expanded="false" @click="showPast[d.n] = true">{{ m.now.show }}</button>
+          </p>
+          <template v-else>
+          <button v-if="dayOver[d.n]" class="text-like min-h-10 text-sm font-semibold" :aria-expanded="true" @click="showPast[d.n] = false">{{ m.now.hide }}</button>
           <p class="text-mute mt-1 mb-2 text-sm">
             {{ m.plan.planned(p.pick.length, p.max) }}<template v-if="p.open">
               · {{ m.plan.aboutLeft(p.open) }} · <RouterLink to="/duel" class="text-like font-semibold">{{ m.plan.compareLink }}</RouterLink></template
@@ -155,21 +215,29 @@ function goneWhy(g: GoneItem) {
 
           <p v-if="!p.pick.length" class="text-mute py-2 text-[15px]">{{ m.plan.nothing }}</p>
           <ol>
-            <li v-for="e in p.pick" :key="e.id" class="border-line border-t py-3 first:border-t-0">
+            <li
+              v-for="e in p.pick"
+              :key="e.id"
+              class="border-line border-t py-3 first:border-t-0"
+              :class="{ 'text-mute grayscale [&_.text-ink]:text-mute': phase(e) === 'past', 'border-l-like -ml-3 border-l-4 pl-2': phase(e) === 'live' }"
+            >
               <div class="grid grid-cols-[52px_minmax(0,1fr)] gap-x-3">
                 <TimeRange :start="e.start" :end="e.end" big />
                 <div>
                   <button class="text-left text-base leading-snug font-semibold hyphens-auto [overflow-wrap:anywhere] hover:underline" @click="openTalk(e, planActions(e))">
-                    <i class="mr-1.5 inline-block size-2.5 rounded-full align-[1px]" :style="{ background: e.color }" /><span :lang="langTag(e.language)">{{ e.title }}</span>
+                    <span v-if="phase(e) === 'past'" class="sr-only">{{ m.now.ended }}: </span
+                    ><i class="mr-1.5 inline-block size-2.5 rounded-full align-[1px]" :style="{ background: e.color }" /><span :lang="langTag(e.language)">{{ e.title }}</span>
                   </button>
+                  <LiveBadge v-if="phase(e) === 'live'" class="ml-1.5" />
                   <span v-if="pinned(e)" class="bg-soft ml-1.5 rounded-full px-2 py-px align-[2px] text-[11px] font-bold">{{ m.plan.addedByYou }}</span>
                   <p class="text-mute mt-0.5 text-[13px]">
                     {{ m.matchPct(match[e.id]) }}<template v-if="st.wins[e.id]"> · {{ m.plan.won(st.wins[e.id]) }}</template> · {{ e.room }} · <LangTag :lang="e.language" />
                     <span v-if="e.recorded === false" class="text-live inline-flex items-center gap-1">· <RecIcon off /> {{ m.common.notRecordedShort }}</span>
                     <template v-if="e.speakers"> · {{ e.speakers }}</template>
                   </p>
+                  <p v-if="phase(e) === 'live'" class="text-like mt-0.5 text-[13px] font-semibold">{{ m.now.endsIn(m.now.mins(minsUntil(e.end))) }}</p>
                   <Friends :id="e.id" />
-                  <div class="mt-2 flex flex-wrap gap-1.5">
+                  <div v-if="phase(e) !== 'past'" class="mt-2 flex flex-wrap gap-1.5">
                     <a class="btn btn-alt btn-sm" :href="gcal(e)" target="_blank" rel="noopener">{{ m.plan.gcal }}<span class="sr-only">: <span :lang="langTag(e.language)">{{ e.title }}</span></span></a>
                     <button class="btn btn-alt btn-sm" @click="remove(e)">{{ m.plan.remove }}<span class="sr-only">: <span :lang="langTag(e.language)">{{ e.title }}</span></span></button>
                   </div>
@@ -229,6 +297,7 @@ function goneWhy(g: GoneItem) {
               </MiniRow>
             </ul>
           </details>
+          </template>
         </section>
       </div>
       <p class="my-5 text-center text-[13px] opacity-80">{{ m.plan.footer }}</p>

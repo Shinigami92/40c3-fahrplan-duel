@@ -204,6 +204,22 @@ export const de: Messages = {
     },
   },
 
+  now: {
+    title: 'Gerade',
+    live: 'Jetzt',
+    next: 'Als Nächstes',
+    ended: 'Vorbei',
+    mins: (n) => (n < 60 ? `${n} Min.` : `${Math.floor(n / 60)} Std.${n % 60 ? ` ${n % 60} Min.` : ''}`),
+    endsIn: (t) => `endet in ${t}`,
+    startsIn: (t) => `in ${t}`,
+    nothing: 'Gerade läuft nichts aus deinem Plan.',
+    noneLeft: 'Dein Plan ist durch. Hoffentlich war es ein guter Congress!',
+    fly: 'Spontan, jetzt oder innerhalb einer Stunde',
+    today: 'Zu heute springen',
+    dayOver: (t) => `Dieser Tag ist vorbei · ${talks(t)} geplant`,
+    show: 'Anzeigen',
+    hide: 'Ausblenden',
+  },
   toast: {
     added: (title) => `„${title}“ hinzugefügt`,
     removed: (title) => `„${title}“ entfernt`,

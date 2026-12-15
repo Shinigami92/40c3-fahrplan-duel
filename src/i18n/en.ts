@@ -202,6 +202,22 @@ export const en = {
     },
   },
 
+  now: {
+    title: 'Right now',
+    live: 'Now',
+    next: 'Next',
+    ended: 'Over',
+    mins: (n: number) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}`),
+    endsIn: (t: string) => `ends in ${t}`,
+    startsIn: (t: string) => `in ${t}`,
+    nothing: 'Nothing of your plan is running right now.',
+    noneLeft: 'Your plan is done. Hope it was a good congress!',
+    fly: 'On the fly, now or within the hour',
+    today: 'Jump to today',
+    dayOver: (t: number) => `This day is over · ${talks(t)} planned`,
+    show: 'Show',
+    hide: 'Hide',
+  },
   toast: {
     added: (title: string) => `Added “${title}”`,
     removed: (title: string) => `Removed “${title}”`,
