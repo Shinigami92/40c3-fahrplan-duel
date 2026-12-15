@@ -2,9 +2,11 @@
 import { computed } from 'vue';
 import type { Person } from '../lib/types';
 import { dayLabel, m } from '../i18n';
-import { sheet } from '../lib/model';
+import { planned, sheet, toggleOpt } from '../lib/model';
+import { me } from '../lib/store';
 import { hm, langTag, paragraphs } from '../lib/util';
 import Face from './Face.vue';
+import FlyIcon from './FlyIcon.vue';
 import Friends from './Friends.vue';
 import MatchLine from './MatchLine.vue';
 import Modal from './Modal.vue';
@@ -29,14 +31,23 @@ const run = (fn: () => void) => {
         <div class="text-mute flex flex-wrap gap-x-3 gap-y-1 text-sm">
           <b class="text-ink">{{ hm(t.start) }}<span aria-hidden="true">–</span><span class="sr-only">{{ ` ${m.common.to} ` }}</span>{{ hm(t.end) }}</b><span>{{ t.room }}</span><span>{{ m.langName[t.language] ?? t.language }}</span><span>{{ m.minutes(t.duration) }}</span>
         </div>
-        <h2 class="mt-1 mb-2 text-[26px] [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ t.title }}</h2>
+        <h2 class="mt-1 mb-2 text-[26px] hyphens-auto [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ t.title }}</h2>
         <MatchLine :talk="t" />
         <p v-if="t.recorded != null" class="my-2 flex items-center gap-1.5 text-sm" :class="{ 'text-live': !t.recorded }">
           <RecIcon :off="!t.recorded" />{{ t.recorded ? m.sheet.recorded : m.sheet.notRecorded }}
         </p>
         <div class="my-2"><Friends :id="t.id" /></div>
-        <p v-for="(p, i) in paragraphs(t.abstract)" :key="'a' + i" class="mb-2.5 whitespace-pre-line [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ p }}</p>
-        <p v-for="(p, i) in paragraphs(t.description)" :key="'d' + i" class="text-mute mb-2.5 text-[15px] whitespace-pre-line [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ p }}</p>
+        <button
+          v-if="!planned.has(t.id)"
+          class="text-like mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold"
+          :aria-pressed="me.opt.includes(t.id)"
+          @click="toggleOpt(t)"
+        >
+          <FlyIcon :on="me.opt.includes(t.id)" />
+          {{ m.plan.flyKeep }}
+        </button>
+        <p v-for="(p, i) in paragraphs(t.abstract)" :key="'a' + i" class="mb-2.5 whitespace-pre-line hyphens-auto [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ p }}</p>
+        <p v-for="(p, i) in paragraphs(t.description)" :key="'d' + i" class="text-mute mb-2.5 text-[15px] whitespace-pre-line hyphens-auto [overflow-wrap:anywhere]" :lang="langTag(t.language)">{{ p }}</p>
         <div v-for="p in people" :key="p.name" class="border-line grid grid-cols-[56px_minmax(0,1fr)] gap-3 border-t py-3">
           <Face :person="p" big />
           <div>

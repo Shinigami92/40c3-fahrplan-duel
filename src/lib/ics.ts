@@ -30,7 +30,8 @@ function fold(line: string) {
 const describe = (e: Talk) =>
   `${e.speakers ? `${e.speakers}\n\n` : ''}${e.abstract}\n\n${e.track} · ${m.value.langName[e.language] ?? e.language}${e.recorded === false ? ` · ${m.value.ics.notRecorded}` : e.recorded ? ` · ${m.value.ics.recorded}` : ''}\n${e.url}`;
 
-export function buildIcs(list: Talk[]) {
+/** Planned talks with a reminder; optional ones as tentative events that don't block time. */
+export function buildIcs(list: Talk[], optional: Talk[] = []) {
   const now = icsDate(new Date().toISOString());
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//40C3 Fahrplan duel//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEsc(m.value.ics.calName)}`, 'X-WR-TIMEZONE:Europe/Berlin'];
   for (const e of list)
@@ -50,6 +51,22 @@ export function buildIcs(list: Talk[]) {
       `DESCRIPTION:${icsEsc(e.title)}`,
       'TRIGGER:-PT10M',
       'END:VALARM',
+      'END:VEVENT',
+    );
+  for (const e of optional)
+    L.push(
+      'BEGIN:VEVENT',
+      `UID:${e.id}@40c3-fahrplan-duel`,
+      `DTSTAMP:${now}`,
+      `DTSTART:${icsDate(e.start)}`,
+      `DTEND:${icsDate(e.end)}`,
+      `SUMMARY:${icsEsc(`${m.value.ics.optional}: ${e.title}`)}`,
+      `LOCATION:${icsEsc(`40C3 · ${e.room}`)}`,
+      `DESCRIPTION:${icsEsc(describe(e))}`,
+      `URL:${e.url}`,
+      `CATEGORIES:${icsEsc(e.track)}`,
+      'STATUS:TENTATIVE',
+      'TRANSP:TRANSPARENT',
       'END:VEVENT',
     );
   L.push('END:VCALENDAR');

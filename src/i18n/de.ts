@@ -145,6 +145,7 @@ export const de: Messages = {
   plan: {
     title: 'Dein Plan',
     summary: (t, d) => `${talks(t)} an ${n(d, 'Tag', 'Tagen')}.`,
+    flyCount: (c) => `Dazu ${c} spontan.`,
     open: (c) => `Etwa ${clashes(c)} noch offen; bis du sie vergleichst, entscheiden die Match-Werte.`,
     settled: 'Alle Überschneidungen sind entschieden.',
     calendar: 'Kalender',
@@ -180,6 +181,12 @@ export const de: Messages = {
     take: 'Nehmen',
     takeAria: (title) => `Stattdessen ${title} nehmen`,
     takeTitle: 'In deinen Plan übernehmen',
+    fly: 'Spontan',
+    flyNote: 'Optionen für spontane Besuche: nicht Teil deines Plans und seines Limits. Im Kalender stehen sie als optionale, freie Termine.',
+    flyTitle: 'Für spontan merken',
+    flyRemove: 'Nicht mehr spontan merken',
+    flyOverlaps: (title) => `überschneidet sich mit „${title}“`,
+    flyKeep: 'Für spontan merken',
     takeInstead: 'Stattdessen nehmen',
     bringBack: 'Zurückholen',
     fits: 'Passt in deinen Plan',
@@ -202,6 +209,8 @@ export const de: Messages = {
     removed: (title) => `„${title}“ entfernt`,
     isOut: (title) => `„${title}“ ist raus`,
     isBack: (title) => `„${title}“ ist wieder im Rennen`,
+    kept: (title) => `„${title}“ für spontan gemerkt`,
+    unkept: (title) => `„${title}“ nicht mehr spontan gemerkt`,
   },
 
   share: {
@@ -266,5 +275,5 @@ export const de: Messages = {
     },
   },
 
-  ics: { calName: '40C3-Talks', recorded: 'aufgezeichnet', notRecorded: 'nicht aufgezeichnet' },
+  ics: { calName: '40C3-Talks', recorded: 'aufgezeichnet', notRecorded: 'nicht aufgezeichnet', optional: 'Optional' },
 };

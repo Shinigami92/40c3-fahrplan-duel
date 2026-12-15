@@ -86,6 +86,8 @@ export interface PlanState {
   dec: Decision[];
   /** talks added to the plan by hand; always planned while in the running */
   pin: string[];
+  /** "on the fly": options for spontaneous visits, outside the plan and its limits */
+  opt: string[];
   set: Settings;
 }
 

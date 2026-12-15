@@ -15,7 +15,7 @@ defineProps<{ talk: Talk; note?: string; actions?: SheetAction[] }>();
   <li class="border-line grid grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3 border-t py-2 first:border-t-0">
     <TimeRange :start="talk.start" :end="talk.end" />
     <button class="min-w-0 text-left" @click="openTalk(talk, actions)">
-      <span class="block text-[15px] leading-snug font-semibold [overflow-wrap:anywhere] hover:underline"
+      <span class="block text-[15px] leading-snug font-semibold hyphens-auto [overflow-wrap:anywhere] hover:underline"
         ><i class="mr-1.5 inline-block size-2.5 rounded-full align-[1px]" :style="{ background: talk.color }" /><span :lang="langTag(talk.language)">{{ talk.title }}</span></span
       >
       <span class="text-mute block text-xs"

@@ -11,6 +11,7 @@ Plan your [40C3](https://fahrplan.events.ccc.de/congress/2026/fahrplan/) talks h
 4. **Export.** `.ics` file for all planned talks, or a Google Calendar link per talk.
 5. **Share & import.** One link or copyable code holds all your decisions and preferences (compressed, about 2 KB). Use it to
    move to another device, or send it to friends: add them as a friend and their planned talks show up as badges in your duels and plan.
+   Star talks under “Fits around your plan” (or in any talk’s details) to keep them “on the fly”: options for spontaneous visits, outside the plan and its per-day limit, exported to the calendar as optional, free events.
    The share dialog also shows a QR code with just your planned talks, small enough to scan from a phone screen.
    Each device has a random id in its codes, so a newer code from the same person updates them (even after a rename), and a different person with a name you already use gets a different name.
    A backup file (JSON) saves everything, friends included.

@@ -53,7 +53,7 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
 }
 
 export async function encodeShare(state: PlanState, name: string, pid: string) {
-  const json = JSON.stringify({ v: 1, n: name || undefined, i: pid, d: state.dec.map(packDec).join(' '), p: state.pin.map(short), s: state.set });
+  const json = JSON.stringify({ v: 1, n: name || undefined, i: pid, d: state.dec.map(packDec).join(' '), p: state.pin.map(short), o: state.opt.length ? state.opt.map(short) : undefined, s: state.set });
   const bytes = new TextEncoder().encode(json);
   if (typeof CompressionStream === 'function') return `z${b64url(await pipe(bytes, new CompressionStream('deflate-raw')))}`;
   return `j${b64url(bytes)}`;
@@ -73,7 +73,7 @@ export function extractCode(input: string) {
 export async function decodeShare(input: string, cat: Catalog): Promise<Shared> {
   const code = extractCode(input);
   if (!code) throw new Error('notCode');
-  let o: { v?: number; n?: unknown; i?: unknown; d?: unknown; p?: unknown; s?: unknown };
+  let o: { v?: number; n?: unknown; i?: unknown; d?: unknown; p?: unknown; o?: unknown; s?: unknown };
   try {
     const raw = unb64url(code.slice(1));
     const bytes = code[0] === 'z' ? await pipe(raw, new DecompressionStream('deflate-raw')) : raw;
@@ -90,7 +90,7 @@ export async function decodeShare(input: string, cat: Catalog): Promise<Shared> 
     // exactly these talks: pin them, cap each day at its count, and let every stage through
     const pin = typeof o.p === 'string' ? [...new Set(o.p.split('.').map(id).filter((x): x is string => !!x))] : [];
     const dayMax = Object.fromEntries(cat.days.map((d) => [d.n, pin.filter((x) => cat.byId[x].day === d.n).length]));
-    return { name, pid, snapshot: true, state: { dec: [], pin, set: { ...defaultSettings(), dayMax, rooms: [...cat.rooms] } } };
+    return { name, pid, snapshot: true, state: { dec: [], pin, opt: [], set: { ...defaultSettings(), dayMax, rooms: [...cat.rooms] } } };
   }
   const dec = typeof o.d === 'string' && o.d ? o.d.split(' ').map((t) => unpackDec(t, id)) : [];
   return {
@@ -99,6 +99,7 @@ export async function decodeShare(input: string, cat: Catalog): Promise<Shared> 
     state: {
       dec: dec.filter((d): d is Decision => !!d),
       pin: Array.isArray(o.p) ? o.p.map((x) => id(String(x))).filter((x): x is string => !!x) : [],
+      opt: Array.isArray(o.o) ? o.o.map((x) => id(String(x))).filter((x): x is string => !!x) : [],
       set: sanitizeSettings(o.s),
     },
   };

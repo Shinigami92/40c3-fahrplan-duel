@@ -46,6 +46,7 @@ watch(
     if (!cat) return;
     me.dec = me.dec.filter((d) => Object.values(d).flat().every((v) => typeof v !== 'string' || cat.byId[v]));
     me.pin = me.pin.filter((id) => cat.byId[id]);
+    me.opt = me.opt.filter((id) => cat.byId[id]);
   },
   { immediate: true },
 );

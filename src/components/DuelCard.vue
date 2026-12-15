@@ -29,7 +29,7 @@ const lang = computed(() => langTag(props.talk.language));
     >
       <h2 class="mb-1 text-[clamp(19px,5.4vw,24px)] tracking-[-.01em] md:text-[26px]">
         <button :id="titleId" class="block w-full text-left" :lang="lang" @click.stop="$emit('info')">
-          <span class="line-clamp-3 [overflow-wrap:anywhere] md:line-clamp-none">{{ talk.title }}</span>
+          <span class="line-clamp-3 hyphens-auto [overflow-wrap:anywhere] md:line-clamp-none">{{ talk.title }}</span>
         </button>
       </h2>
       <div v-if="people.length" class="mb-1 flex items-center gap-2">

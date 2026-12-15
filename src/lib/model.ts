@@ -18,6 +18,19 @@ export const match = computed(() => matchScores(cat.value, me.set.p));
 export const st = computed(() => replay(cat.value, match.value, me));
 export const plan = computed(() => makePlan(cat.value, match.value, me, st.value));
 export const planned = computed(() => new Set(cat.value.days.flatMap((d) => plan.value[d.n].pick.map((e) => e.id))));
+/** "On the fly" talks that are not in the plan right now, by start time. */
+export const onTheFly = computed(() =>
+  me.opt
+    .map((id) => cat.value.byId[id])
+    .filter((e): e is Talk => !!e && !planned.value.has(e.id))
+    .sort((a, b) => a.start.localeCompare(b.start)),
+);
+export function toggleOpt(e: Talk) {
+  const on = me.opt.includes(e.id);
+  change(on ? m.value.toast.unkept(e.title) : m.value.toast.kept(e.title), () => {
+    me.opt = on ? me.opt.filter((x) => x !== e.id) : [...me.opt, e.id];
+  });
+}
 /** Reason keys of the strongest factors for a talk. */
 export const whyKeys = (e: Talk) => reasons(cat.value, e, me.set.p);
 export const reasonLabel = (key: string) =>

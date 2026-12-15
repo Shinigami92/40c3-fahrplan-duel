@@ -143,6 +143,7 @@ export const en = {
   plan: {
     title: 'Your plan',
     summary: (t: number, d: number) => `${talks(t)} over ${days(d)}.`,
+    flyCount: (c: number) => `${c} more on the fly.`,
     open: (c: number) => `About ${clashes(c)} still undecided; until you compare them, match scores decide.`,
     settled: 'Every clash is settled.',
     calendar: 'Calendar',
@@ -178,6 +179,12 @@ export const en = {
     take: 'Take',
     takeAria: (title: string) => `Take ${title} instead`,
     takeTitle: 'Put it in your plan',
+    fly: 'On the fly',
+    flyNote: 'Options for spontaneous visits: not part of your plan or its limit. They go into the calendar as optional, free events.',
+    flyTitle: 'Keep for on the fly',
+    flyRemove: 'Remove from on the fly',
+    flyOverlaps: (title: string) => `overlaps “${title}”`,
+    flyKeep: 'Keep for on the fly',
     takeInstead: 'Take instead',
     bringBack: 'Bring back',
     fits: 'Fits around your plan',
@@ -200,6 +207,8 @@ export const en = {
     removed: (title: string) => `Removed “${title}”`,
     isOut: (title: string) => `“${title}” is out`,
     isBack: (title: string) => `“${title}” is back in the running`,
+    kept: (title: string) => `“${title}” kept for on the fly`,
+    unkept: (title: string) => `“${title}” no longer kept for on the fly`,
   },
 
   share: {
@@ -264,7 +273,7 @@ export const en = {
     } as Record<string, string>,
   },
 
-  ics: { calName: '40C3 talks', recorded: 'recorded', notRecorded: 'not recorded' },
+  ics: { calName: '40C3 talks', recorded: 'recorded', notRecorded: 'not recorded', optional: 'Optional' },
 };
 
 export type Messages = typeof en;

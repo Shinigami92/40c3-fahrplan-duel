@@ -5,7 +5,7 @@ import { uid } from './util';
 const KEY = '40c3-duel-v2';
 
 export const defaultSettings = (): Settings => ({ max: 4, dayMax: {}, buf: 0, min: 0, langs: null, days: null, rooms: null, p: {} });
-export const defaultState = (): PlanState => ({ dec: [], pin: [], set: defaultSettings() });
+export const defaultState = (): PlanState => ({ dec: [], pin: [], opt: [], set: defaultSettings() });
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 300;
 /** ids that identify a person across shares */
@@ -63,6 +63,7 @@ export function sanitizeState(o: unknown): PlanState {
   return {
     dec: Array.isArray(s.dec) ? s.dec.map(sanitizeDecision).filter((d): d is Decision => !!d) : [],
     pin: strList(s.pin) ?? [],
+    opt: strList(s.opt) ?? [],
     set: sanitizeSettings(s.set),
   };
 }
@@ -108,6 +109,7 @@ watch([me, profile, friends], save, { deep: true });
 export function replaceState(next: PlanState) {
   me.dec = next.dec;
   me.pin = next.pin;
+  me.opt = next.opt;
   me.set = next.set;
 }
 export const snapshot = (): PlanState => JSON.parse(JSON.stringify(me));

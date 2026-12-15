@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import FlyToggle from '../components/FlyToggle.vue';
 import Friends from '../components/Friends.vue';
 import MiniRow from '../components/MiniRow.vue';
 import LangTag from '../components/LangTag.vue';
@@ -9,9 +10,9 @@ import Stepper from '../components/Stepper.vue';
 import TimeRange from '../components/TimeRange.vue';
 import TopNav from '../components/TopNav.vue';
 import { dayLabel, m } from '../i18n';
-import type { GoneItem, RestItem } from '../lib/engine';
+import { overlap, type GoneItem, type RestItem } from '../lib/engine';
 import { buildIcs, downloadFile, gcal } from '../lib/ics';
-import { addTalk, cat, decide, match, openTalk, plan, removeTalk, setDayMax, st, toast } from '../lib/model';
+import { addTalk, cat, decide, match, onTheFly, openTalk, plan, removeTalk, setDayMax, st, toast, toggleOpt } from '../lib/model';
 import { me } from '../lib/store';
 import type { Talk } from '../lib/types';
 import { langTag, sum } from '../lib/util';
@@ -19,7 +20,7 @@ import { langTag, sum } from '../lib/util';
 const router = useRouter();
 const all = computed(() => cat.value.days.flatMap((d) => plan.value[d.n].pick));
 const open = computed(() => sum(st.value.left));
-const ics = computed(() => buildIcs(all.value));
+const ics = computed(() => buildIcs(all.value, onTheFly.value));
 const icsFile = () => new File([ics.value], '40c3-my-talks.ics', { type: 'text/calendar' });
 const canShareFile = (() => {
   try {
@@ -57,14 +58,17 @@ const days = computed(() =>
     const alt = new Map<string, RestItem[]>();
     const free: RestItem[] = [];
     for (const r of p.rest) {
-      if (!r.clash.length) free.push(r);
+      if (!r.clash.length) {
+        if (!me.opt.includes(r.e.id)) free.push(r);
+      }
       else {
         const k = r.clash[0].id;
         alt.set(k, [...(alt.get(k) ?? []), r]);
       }
     }
     free.sort((a, b) => match.value[b.e.id] - match.value[a.e.id]);
-    return { d, p, alt, free };
+    const fly = onTheFly.value.filter((e) => e.day === d.n).map((e) => ({ e, clash: p.pick.filter((x) => overlap(x, e, st.value.buf)) }));
+    return { d, p, alt, free, fly };
   }),
 );
 const showAllFree = ref<Record<number, boolean>>({});
@@ -82,6 +86,11 @@ const add = (e: Talk) => keep(e, () => addTalk(e));
 const remove = (e: Talk) => keep(e, () => removeTalk(e));
 const restActions = (r: RestItem) => [
   { label: m.value.common.notForMe, run: () => keep(r.e, () => decide({ out: r.e.id }, m.value.toast.isOut(r.e.title))) },
+  { label: r.clash.length ? m.value.plan.swapIn : m.value.plan.addPlain, primary: true, run: () => add(r.e) },
+];
+const fly = (e: Talk) => keep(e, () => toggleOpt(e));
+const flyActions = (r: RestItem) => [
+  { label: m.value.plan.flyRemove, run: () => fly(r.e) },
   { label: r.clash.length ? m.value.plan.swapIn : m.value.plan.addPlain, primary: true, run: () => add(r.e) },
 ];
 const planActions = (e: Talk) => [{ label: m.value.plan.removeFromPlan, run: () => remove(e) }];
@@ -108,6 +117,7 @@ function goneWhy(g: GoneItem) {
       <h1 tabindex="-1" class="mt-4 mb-2 text-[clamp(32px,7vw,52px)]">{{ m.plan.title }}</h1>
       <p class="mb-4 text-[15px] opacity-90">
         {{ m.plan.summary(all.length, cat.days.filter((d) => plan[d.n].pick.length).length) }}
+        <template v-if="onTheFly.length">{{ m.plan.flyCount(onTheFly.length) }}</template>
         {{ open ? m.plan.open(open) : m.plan.settled }}
       </p>
 
@@ -132,7 +142,7 @@ function goneWhy(g: GoneItem) {
       </div>
 
       <div class="mt-3 grid items-start gap-3 lg:grid-cols-2">
-        <section v-for="{ d, p, alt, free } in days" :key="d.n" class="sheet" :aria-labelledby="`day-${d.n}`">
+        <section v-for="{ d, p, alt, free, fly: flyList } in days" :key="d.n" class="sheet" :aria-labelledby="`day-${d.n}`">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 :id="`day-${d.n}`" tabindex="-1" class="text-[22px]">{{ m.day(d.n, dayLabel(d.date)) }}</h2>
             <Stepper :model-value="p.max" :min="0" :label="m.plan.dayLabel(d.n)" @update:model-value="setDayMax(d.n, $event)" />
@@ -149,7 +159,7 @@ function goneWhy(g: GoneItem) {
               <div class="grid grid-cols-[52px_minmax(0,1fr)] gap-x-3">
                 <TimeRange :start="e.start" :end="e.end" big />
                 <div>
-                  <button class="text-left text-base leading-snug font-semibold [overflow-wrap:anywhere] hover:underline" @click="openTalk(e, planActions(e))">
+                  <button class="text-left text-base leading-snug font-semibold hyphens-auto [overflow-wrap:anywhere] hover:underline" @click="openTalk(e, planActions(e))">
                     <i class="mr-1.5 inline-block size-2.5 rounded-full align-[1px]" :style="{ background: e.color }" /><span :lang="langTag(e.language)">{{ e.title }}</span>
                   </button>
                   <span v-if="pinned(e)" class="bg-soft ml-1.5 rounded-full px-2 py-px align-[2px] text-[11px] font-bold">{{ m.plan.addedByYou }}</span>
@@ -178,11 +188,31 @@ function goneWhy(g: GoneItem) {
             </li>
           </ol>
 
+          <div v-if="flyList.length" class="border-line mt-1 border-t pt-3">
+            <h3 class="font-sans text-[15px] font-semibold">
+              {{ m.plan.fly }}
+              <span class="text-mute font-normal"><span aria-hidden="true">· {{ flyList.length }}</span><span class="sr-only">({{ m.plural.talks(flyList.length) }})</span></span>
+            </h3>
+            <p class="text-mute mb-1 text-xs">{{ m.plan.flyNote }}</p>
+            <ul>
+              <MiniRow v-for="r in flyList" :key="r.e.id" :talk="r.e" :note="r.clash.length ? m.plan.flyOverlaps(r.clash[0].title) : undefined" :actions="flyActions(r)">
+                <span class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+                  <FlyToggle :talk="r.e" @toggle="fly(r.e)" />
+                  <button v-if="r.clash.length" class="btn btn-pick btn-sm px-3" :aria-label="m.plan.swapInAria(r.e.title)" @click="add(r.e)">{{ m.plan.swapIn }}</button>
+                  <button v-else class="btn btn-pick btn-sm px-3" :aria-label="m.plan.addAria(r.e.title)" @click="add(r.e)">{{ m.plan.add }}</button>
+                </span>
+              </MiniRow>
+            </ul>
+          </div>
+
           <div v-if="free.length" class="border-line mt-1 border-t pt-3">
             <h3 class="mb-1 font-sans text-[15px] font-semibold">{{ m.plan.fits }} <span class="text-mute font-normal"><span aria-hidden="true">· {{ free.length }}</span><span class="sr-only">({{ m.plural.talks(free.length) }})</span></span></h3>
             <ul>
               <MiniRow v-for="r in showAllFree[d.n] ? free : free.slice(0, FREE_LIMIT)" :key="r.e.id" :talk="r.e" :actions="restActions(r)">
-                <button class="btn btn-pick btn-sm px-3" :aria-label="m.plan.addAria(r.e.title)" @click="add(r.e)">{{ m.plan.add }}</button>
+                <span class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+                  <FlyToggle :talk="r.e" @toggle="fly(r.e)" />
+                  <button class="btn btn-pick btn-sm px-3" :aria-label="m.plan.addAria(r.e.title)" @click="add(r.e)">{{ m.plan.add }}</button>
+                </span>
               </MiniRow>
             </ul>
             <button v-if="free.length > FREE_LIMIT" class="text-like min-h-10 text-sm font-semibold" @click="showAllFree[d.n] = !showAllFree[d.n]">
