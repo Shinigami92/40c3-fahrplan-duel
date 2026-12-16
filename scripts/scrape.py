@@ -71,6 +71,52 @@ def slice_dt(s: str) -> datetime:
 
 
 def parse_index(page: str):
+    """Talks in the Fahrplan grid. The site's markup changes now and then: try each known layout, keep the best."""
+    found = [parse_index_cards(page), parse_index_links(page)]
+    return max(found, key=len)
+
+
+def parse_index_cards(page: str):
+    """Layout since Dec 2026: one <div data-swipeable-favorite data-event-…> card per talk."""
+    colors = dict(re.findall(r"\.fp-track-([a-z0-9-]+)\s*\{\s*--track:\s*(#[0-9a-fA-F]{3,8})", page))
+    marks = [(m.start(), int(m.group(1))) for m in re.finditer(r'id="day-(\d+)"', page)]
+    starts = [m.start() for m in re.finditer(r"<div[^>]*\sdata-swipeable-favorite\b", page)]
+    events = []
+    for k, pos in enumerate(starts):
+        block = page[pos : starts[k + 1] if k + 1 < len(starts) else len(page)]
+        attr = lambda name: (m := re.search(rf'\sdata-event-{name}="([^"]*)"', block)) and html.unescape(m.group(1))  # noqa: E731
+        slug, href, s, e = attr("slug"), attr("url"), attr("start"), attr("end")
+        if not (slug and href and s and e) or attr("schedule") not in (None, "fahrplan"):
+            continue
+        day = 0
+        for p, d in marks:
+            if p < pos:
+                day = d
+        track = re.search(r"fp-track-([a-z0-9-]+)", block)
+        title = re.search(r"<h3[^>]*>(.*?)</h3>", block, re.S)
+        sp = re.search(r'<p class="mt-1[^"]*">(.*?)</p>', block, re.S)
+        track_name = re.search(r'<span class="[^"]*track-fg[^"]*">(.*?)</span>', block, re.S)
+        start, end = datetime.fromisoformat(s).astimezone(TZ), datetime.fromisoformat(e).astimezone(TZ)
+        tid = track.group(1) if track else ""
+        events.append({
+            "id": slug,
+            "url": BASE + href,
+            "title": text(title.group(1)) if title else attr("name") or slug,
+            "speakers": text(sp.group(1)) if sp else "",
+            "track": text(track_name.group(1)) if track_name else tid,
+            "trackId": tid,
+            "color": colors.get(tid, "#888888"),
+            "room": attr("room") or "",
+            "day": day,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "duration": int((end - start).total_seconds() // 60),
+        })
+    return events
+
+
+def parse_index_links(page: str):
+    """Layout until Dec 2026: <a href=… class="… fp-track-…"> per talk."""
     colors = dict(re.findall(r"\.fp-track-([a-z0-9-]+)\s*\{\s*--track:\s*(#[0-9a-fA-F]{3,8})", page))
     # Day markers split the grid into congress days (late-night talks stay on their day).
     marks = [(m.start(), int(m.group(1))) for m in re.finditer(r'id="day-(\d+)"', page)]
@@ -145,11 +191,15 @@ def hub_slugs(page: str) -> set:
 
 
 def parse_hub_event(slug: str, page: str, day_dates: dict):
-    def first(pat):
-        m = re.search(pat, page, re.S)
-        return text(m.group(1)) if m else ""
-    times = re.findall(r"\d\d:\d\d", first(r'hub-event-details__time">(.*?)</div>'))
-    day = int(re.sub(r"\D", "", first(r'hub-event-details__day">(.*?)</div>')) or 0)
+    """A hub-only event page. Each field lists its pattern for the current layout (Dec 2026) first, then the older one."""
+    def first(*pats):
+        for pat in pats:
+            m = re.search(pat, page, re.S)
+            if m and text(m.group(1)):
+                return text(m.group(1))
+        return ""
+    times = re.findall(r"\d\d:\d\d", first(r'hub-event-when__time">(.*?)</span>', r'hub-event-details__time">(.*?)</div>'))
+    day = int(re.sub(r"\D", "", first(r'hub-event-when__day">(.*?)</span>', r'hub-event-details__day">(.*?)</div>')) or 0)
     if len(times) < 2 or day not in day_dates:
         return None
     base = datetime.fromisoformat(day_dates[day])
@@ -162,20 +212,26 @@ def parse_hub_event(slug: str, page: str, day_dates: dict):
     if end <= start:
         end += timedelta(days=1)
     texts = re.findall(r'<div class="hub-text">(.*?)</div>\s*(?=<div class="hub-|</div>)', page, re.S)
-    lang = first(r'bi-translate"></i>(.*?)</div>')
+    if not texts:
+        texts = [first(r'<p class="hub-object-head__text">(.*?)</p>'),
+                 first(r'aria-labelledby="event-description".*?<section class="hub-markdown[^"]*">(.*?)</section>')]
+    lang = first(r'bi-translate"[^>]*></i>(.*?)</span>', r'bi-translate"></i>(.*?)</div>')
     track = re.search(r'href="/congress/2026/hub/de/tag/([^/"]+)/"', page)
+    track_name = re.search(r'href="/congress/2026/hub/de/tag/[^/"]+/"[^>]*>.*?<bdi>(.*?)</bdi>', page, re.S)
+    facts = re.search(r'<dl class="hub-facts">(.*?)</dl>', page, re.S)
     people = [{"id": c, "name": text(n), "bio": "", "img": None}
-              for c, n in re.findall(r'hub-tag--user[^>]*href="[^"]*/profile/([^/"]+)/".*?<bdi>(.*?)</bdi>', page, re.S)]
+              for c, n in (re.findall(r'href="[^"]*/profile/([^/"]+)/"><bdi>(.*?)</bdi>', facts.group(1)) if facts else [])
+              or re.findall(r'hub-tag--user[^>]*href="[^"]*/profile/([^/"]+)/".*?<bdi>(.*?)</bdi>', page, re.S)]
     abstract = text(texts[0]) if texts else ""
     return {
         "id": slug,
         "url": f"{HUB}/congress/2026/hub/de/event/{slug}/",
-        "title": first(r'hub-head-main">(.*?)</div>'),
+        "title": first(r'hub-head-main[^"]*">(.*?)</h1>', r'hub-head-main">(.*?)</div>'),
         "speakers": ", ".join(p["name"] for p in people),
-        "track": html.unescape(track.group(1)).replace("-", " ") if track else "Other",
+        "track": text(track_name.group(1) if track_name else track.group(1)).replace("-", " ") if track else "Other",
         "trackId": "hub-" + (track.group(1).lower() if track else "other"),
         "color": HUB_COLOR,
-        "room": first(r'bi-geo-alt-fill"></i>\s*<div[^>]*>(.*?)</div>'),
+        "room": first(r'bi-geo-alt"[^>]*></i>(.*?)</a>', r'bi-geo-alt-fill"></i>\s*<div[^>]*>(.*?)</div>'),
         "day": day,
         "start": start.isoformat(),
         "end": end.isoformat(),
@@ -271,6 +327,9 @@ def main():
     print("fetching overview…")
     events = parse_index(get(INDEX))
     print(f"{len(events)} events in overview")
+    if not events:
+        # The Fahrplan's markup changed (it did in Dec 2026). Fail loudly instead of publishing an empty schedule.
+        sys.exit("error: no talks found in the Fahrplan overview; the page layout probably changed, see parse_index()")
 
     def enrich(ev):
         time.sleep(0.2)
@@ -309,6 +368,10 @@ def main():
     events.sort(key=lambda e: (e["start"], e["room"]))
     events = number_events(events)
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    if OUT.exists():
+        before = len(json.loads(OUT.read_text()).get("events", []))
+        if len(events) < before * 0.8 and "--force" not in sys.argv:
+            sys.exit(f"error: only {len(events)} talks, {before} before; refusing to overwrite. Run with --force if that is real.")
     head = {
         "conference": "40C3",
         "source": INDEX,
