@@ -77,6 +77,7 @@ export const de: Messages = {
     heroText:
       'Sag, was dich interessiert, und entscheide jede Überschneidung im 40C3-Fahrplan im direkten Duell. Unsicher? Sag „Vielleicht“ und entscheide am Ende. Heraus kommt ein Plan mit ein paar Talks pro Tag, fertig für deinen Kalender.',
     intoTitle: 'Was dich interessiert',
+    topicTalks: (c) => `${talks(c)} zu diesem Thema`,
     intoLead: 'Daraus bekommt jeder Talk einen Match-Wert. Er steuert „Bester Match“ und welche Talks deinen Tag füllen.',
     styleTitle: 'Ton und Stil',
     hintTone: (all, crit, neutral, opt) => `${all} Talks drehen sich um KI: ${crit} kritisch, ${neutral} neutral, ${opt} optimistisch.`,

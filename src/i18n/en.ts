@@ -75,6 +75,7 @@ export const en = {
     heroText:
       'Tell it what you like, then settle every clash in the 40C3 Fahrplan head-to-head. Not sure? Say maybe and decide at the end. You get a plan of a few talks per day, ready for your calendar.',
     intoTitle: 'What you’re into',
+    topicTalks: (c: number) => `${talks(c)} on this topic`,
     intoLead: 'Each talk gets a match score from these. It drives “Best match” and which talks fill your day.',
     styleTitle: 'Tone and style',
     hintTone: (all: number, crit: number, neutral: number, opt: number) => `${all} talks are about AI: ${crit} critical, ${neutral} neutral, ${opt} optimistic.`,
