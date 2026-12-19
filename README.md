@@ -21,7 +21,7 @@ Plan your [40C3](https://fahrplan.events.ccc.de/congress/2026/fahrplan/) talks h
 
 ## Develop
 
-Needs Node 24+ and pnpm.
+Needs Node 26+ and pnpm.
 
 ```sh
 pnpm install
