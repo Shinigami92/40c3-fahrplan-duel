@@ -96,7 +96,7 @@ export async function decodeShare(input: string, cat: Catalog): Promise<Shared> 
     throw new Error('damaged');
   }
   if (o.v !== 1) throw new Error('newer');
-  const ids = new Map(cat.events.map((e) => [short(e.id), e.id]));
+  const ids = new Map([...Object.entries(cat.alias).map(([old, id]) => [short(old), id] as const), ...cat.events.map((e) => [short(e.id), e.id] as const)]);
   const id = (s: string) => ids.get(s);
   const name = typeof o.n === 'string' ? o.n.slice(0, 40) : '';
   const pid = isPid(o.i) ? o.i : undefined;

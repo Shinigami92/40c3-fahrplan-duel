@@ -7,7 +7,7 @@ import Toast from './components/Toast.vue';
 import { m } from './i18n';
 import { catalog, loadError } from './lib/data';
 import { openShare } from './lib/model';
-import { me } from './lib/store';
+import { friends, me, renameTalks, replaceState, snapshot } from './lib/store';
 
 const route = useRoute();
 const router = useRouter();
@@ -39,11 +39,15 @@ watch(
   },
 );
 
-// Forget decisions about talks that left the Fahrplan.
+// Carry decisions over to talks whose id changed, and forget those about talks that left the Fahrplan.
 watch(
   catalog,
   (cat) => {
     if (!cat) return;
+    if (Object.keys(cat.alias).length) {
+      replaceState(renameTalks(snapshot(), cat.alias));
+      friends.value = friends.value.map((f) => ({ ...f, state: renameTalks(f.state, cat.alias) }));
+    }
     me.dec = me.dec.filter((d) => Object.values(d).flat().every((v) => typeof v !== 'string' || cat.byId[v]));
     me.pin = me.pin.filter((id) => cat.byId[id]);
     me.opt = me.opt.filter((id) => cat.byId[id]);

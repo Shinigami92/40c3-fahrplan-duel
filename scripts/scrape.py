@@ -174,6 +174,8 @@ def parse_event(page: str):
         name = re.search(r"<h3[^>]*>(.*?)</h3>", body, re.S)
         img = re.search(r'<img[^>]*src="([^"]+)"', body)
         bio = body.split("</h3>", 1)[1] if "</h3>" in body else ""
+        # Since Dec 2026 the speaker card also lists "Other events with this speaker" after the bio: cut it off.
+        bio = re.split(r'<(?:p class="mt-3|ul class="mt-1)', bio, maxsplit=1)[0]
         people.append({
             "id": code,
             "name": text(name.group(1)) if name else code,
@@ -331,11 +333,14 @@ def main():
         # The Fahrplan's markup changed (it did in Dec 2026). Fail loudly instead of publishing an empty schedule.
         sys.exit("error: no talks found in the Fahrplan overview; the page layout probably changed, see parse_index()")
 
+    failed = []
+
     def enrich(ev):
         time.sleep(0.2)
         try:
             ev.update(parse_event(get(ev["url"])))
         except Exception as e:  # noqa: BLE001
+            failed.append(ev["url"])
             print(f"  failed {ev['url']}: {e}", file=sys.stderr)
         return ev
 
@@ -343,6 +348,10 @@ def main():
         for i, _ in enumerate(pool.map(enrich, events), 1):
             if i % 25 == 0:
                 print(f"  {i}/{len(events)}")
+
+    # A few flaky pages are fine (the talk keeps its overview data), many mean the event page changed or the site is down.
+    if len(failed) > max(3, len(events) * 0.05):
+        sys.exit(f"error: {len(failed)} of {len(events)} event pages failed; refusing to write a degraded schedule")
 
     print("fetching hub recording status…")
     recorded = {"1": hub_slugs(get(HUB_SCHEDULE + "recorded:1/")), "0": hub_slugs(get(HUB_SCHEDULE + "recorded:0/"))}
@@ -354,13 +363,17 @@ def main():
             day_dates[e["day"]] = d + "T00:00:00+01:00"
     extra = sorted((recorded["1"] | recorded["0"]) - known)
     print(f"{len(extra)} hub-only events")
+    skipped = []
     for slug in extra:
         time.sleep(0.2)
         ev = parse_hub_event(slug, get(f"{HUB}/congress/2026/hub/de/event/{slug}/"), day_dates)
         if ev:
             events.append(ev)
         else:
+            skipped.append(slug)
             print(f"  skipped hub event {slug}", file=sys.stderr)
+    if len(skipped) > max(2, len(extra) * 0.2):
+        sys.exit(f"error: {len(skipped)} of {len(extra)} hub events could not be parsed; the hub layout probably changed, see parse_hub_event()")
     for e in events:
         e["recorded"] = True if e["id"] in recorded["1"] else False if e["id"] in recorded["0"] else None
 

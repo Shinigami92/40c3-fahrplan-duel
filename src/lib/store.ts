@@ -108,6 +108,19 @@ export function save() {
 }
 watch([me, profile, friends], save, { deep: true });
 
+/** The same state with talk ids that changed replaced by the current ones (see Catalog.alias). */
+export function renameTalks(s: PlanState, alias: Record<string, string>): PlanState {
+  const id = (x: string) => alias[x] ?? x;
+  const ids = (l: string[]) => [...new Set(l.map(id))];
+  const dec = s.dec.map((d): Decision => {
+    if ('maybe' in d) return { maybe: [id(d.maybe[0]), id(d.maybe[1])] };
+    if ('back' in d) return { back: id(d.back) };
+    if ('out' in d) return { ...d, out: id(d.out) };
+    return { a: id(d.a), b: id(d.b), w: d.w === null ? null : id(d.w) };
+  });
+  return { ...s, dec, pin: ids(s.pin), opt: ids(s.opt) };
+}
+
 export function replaceState(next: PlanState) {
   me.dec = next.dec;
   me.pin = next.pin;

@@ -28,7 +28,23 @@ pnpm install
 pnpm dev        # http://localhost:5173
 pnpm build      # type check + production build in dist/
 pnpm preview    # serve dist/ (with the service worker)
+pnpm check-data # sanity checks for public/data
+pnpm test:docker                     # build + Playwright tests in the CI image (needs Docker)
+pnpm test:docker --update-snapshots  # after an intended visual change: new reference screenshots
 ```
+
+### Tests
+
+`tests/e2e/` has Playwright tests against the production build:
+
+- `app.spec.ts`: comparing, planning, undo, talk details, language switch, calendar export, share link → friend in another browser.
+- `old-ids.spec.ts`: saved decisions, share codes and backups from before the talk ids changed still work.
+- `visual.spec.ts`: screenshots of every screen, desktop and phone, before and during the congress. Reference images are in `tests/e2e/__screenshots__/`.
+- `live-data.spec.ts`: smoke test with the real `public/data`, so a schedule refresh the app can't use fails the deploy.
+
+The app tests use the frozen schedule in `tests/fixtures/` and a fixed clock, so they don't change with every refresh.
+Screenshots depend on the operating system, so `pnpm test:docker` runs everything in the same Linux image as CI (`linux/amd64`, also on Apple silicon).
+`pnpm test` runs the tests directly (after `pnpm build` and `pnpm exec playwright install chromium`); outside Linux it skips the screenshots.
 
 Stack: Vue 3, Vue Router (hash mode), Tailwind CSS 4, Vite, vite-plugin-pwa. The build uses a relative base, so `dist/` works at any path.
 
@@ -48,8 +64,23 @@ Stack: Vue 3, Vue Router (hash mode), Tailwind CSS 4, Vite, vite-plugin-pwa. The
 1. Push to `main`.
 2. Repository → Settings → Pages → Source: **GitHub Actions**.
 
-`.github/workflows/deploy.yml` builds and publishes. `.github/workflows/refresh-data.yml` re-scrapes the schedule daily
-(and on demand from the Actions tab), commits changes and redeploys.
+`.github/workflows/deploy.yml` checks the data, builds, runs the Playwright tests and publishes; if anything fails, the site stays as it was
+and the report is attached to the run. `.github/workflows/refresh-data.yml` re-scrapes the schedule daily
+(and on demand from the Actions tab), checks it, commits changes and redeploys.
+
+Dependencies, GitHub Actions (by commit) and the Playwright image (by digest) are pinned to exact versions. Keep the image's version
+in `deploy.yml` in step with `@playwright/test`.
+
+### What protects the live site from a broken scrape
+
+The Fahrplan and hub are HTML pages whose layout changes without notice, which has broken the scraper before.
+
+1. `scripts/scrape.py` stops without writing anything when the overview has no talks, when more than 5% of event pages fail,
+   when more than 20% of hub-only events can't be parsed, or when the talk count drops by more than 20% (`--force` if that is real).
+2. `scripts/check-data.ts` (refresh workflow before committing, deploy workflow before building) checks every field, times, ids against
+   `ids.json`, that speaker photos exist, leftover HTML or page text, and how many talks have an abstract, language, speakers,
+   recording status and hand-made tags: a parser that loses a field leaves the count alone but empties the field everywhere.
+3. The deploy runs the Playwright tests, including the smoke test with the real data.
 
 ## Data
 
@@ -61,7 +92,10 @@ Stack: Vue 3, Vue Router (hash mode), Tailwind CSS 4, Vite, vite-plugin-pwa. The
 - During the congress the plan shows what is running now and what's next, dims talks that are over and collapses finished days; duels skip clashes that are over. To try it before 27 Dec, add `?now=2026-12-28T16:00%2B01:00` before the `#` (e.g. `http://localhost:5173/?now=2026-12-28T16:00%2B01:00#/plan`); the clock runs on from there.
 - `public/data/ids.json` gives every talk a stable number (append-only; the scraper adds new talks at the end and never reuses a number). Share codes and QR codes refer to talks by it, so old codes keep working when the Fahrplan changes. Don't reorder or delete entries.
 - `public/data/tags.json` was tagged by hand from each talk's title and abstract: `topics` (first = main topic), `ai` stance from -2 (strongly critical)
-  to 2 (enthusiastic), `null` if the talk isn't about AI, and `level` 1–3. Talks missing from it fall back to their track.
+  to 2 (enthusiastic), `null` if the talk isn't about AI, and `level` 1–3. Talks missing from it fall back to their track. It is keyed by talk id: when the Fahrplan changed its slugs in Dec 2026, every tag silently stopped matching until it was re-keyed (`pnpm check-data` now fails below 80%).
+
+- `public/data/aliases.json` maps talk ids that changed to the current ones (the Fahrplan put a number in front of every slug in Dec 2026).
+  Saved decisions, friends, share codes and backups with an old id or number are read as the current talk. Only ever add entries; `pnpm check-data` makes sure each points at a final id from `ids.json`.
 
 Decisions about talks that disappear from the Fahrplan are dropped automatically.
 

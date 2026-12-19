@@ -124,7 +124,7 @@ export function pack(cat: Catalog, p: Packed) {
 
 /** Throws "damaged" or "newer" (message keys). Talks this app doesn't know are left out. */
 export function unpack(cat: Catalog, bytes: Uint8Array): Packed {
-  const byN = new Map(cat.events.map((e) => [e.n, e.id]));
+  const byN = new Map([...cat.aliasN, ...cat.events.map((e) => [e.n, e.id] as const)]);
   const r = new Reader(bytes);
   if (r.bits(4) !== VERSION) throw new Error('newer');
   const planOnly = r.bits(1) === 1;

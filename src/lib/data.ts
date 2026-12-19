@@ -17,14 +17,18 @@ export const loadError = shallowRef('');
 
 export async function loadCatalog() {
   try {
-    const [data, tags] = await Promise.all([
+    const optional = <T>(name: string, fallback: T) =>
+      fetch(asset(`data/${name}`))
+        .then((r) => (r.ok ? (r.json() as Promise<T>) : fallback))
+        .catch(() => fallback);
+    const [data, tags, aliases, ids] = await Promise.all([
       fetch(asset('data/schedule.json')).then((r) => {
         if (!r.ok) throw new Error(`schedule.json: HTTP ${r.status}`);
         return r.json() as Promise<{ events: Talk[]; fetched: string }>;
       }),
-      fetch(asset('data/tags.json'))
-        .then((r) => (r.ok ? r.json() : { talks: {} }))
-        .catch(() => ({ talks: {} })) as Promise<{ talks: Record<string, Tag> }>,
+      optional<{ talks: Record<string, Tag> }>('tags.json', { talks: {} }),
+      optional<{ ids: Record<string, string> }>('aliases.json', { ids: {} }),
+      optional<string[]>('ids.json', []),
     ]);
     const events = data.events.map((e) => ({
       ...e,
@@ -51,6 +55,9 @@ export async function loadCatalog() {
       rooms: [...mainRooms, ...new Set(events.filter((e) => e.hubOnly).map((e) => e.room))],
       mainRooms,
       fetched: data.fetched,
+      alias: aliases.ids,
+      // ids.json maps every number ever handed out to its id; numbers of renamed talks lead to the current id
+      aliasN: new Map(ids.flatMap((id, n) => (aliases.ids[id] ? [[n, aliases.ids[id]] as const] : []))),
     };
   } catch (err) {
     loadError.value = err instanceof Error ? err.message : String(err);

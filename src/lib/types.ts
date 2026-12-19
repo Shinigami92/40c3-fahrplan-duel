@@ -52,6 +52,10 @@ export interface Catalog {
   rooms: string[];
   mainRooms: string[];
   fetched: string;
+  /** old talk id -> current id (public/data/aliases.json), for decisions, codes and backups made before an id changed */
+  alias: Record<string, string>;
+  /** old talk number -> current id, for share codes made before an id changed */
+  aliasN: Map<number, string>;
 }
 
 /**

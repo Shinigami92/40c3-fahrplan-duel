@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { m } from '../i18n';
 import { cat, planned, planSize, shareDialog } from '../lib/model';
 import { backupJson, decodeShare, encodePlan, encodeShare, readBackup, shareLink, type Backup, type Shared } from '../lib/share';
-import { friends, me, pidKey, profile, replaceState, snapshot } from '../lib/store';
+import { friends, me, pidKey, profile, renameTalks, replaceState, snapshot } from '../lib/store';
 import { downloadFile } from '../lib/ics';
 import { uid } from '../lib/util';
 import Modal from './Modal.vue';
@@ -156,10 +156,12 @@ function restore() {
   const b = pendingBackup.value;
   if (!b) return;
   const before = { state: snapshot(), name: profile.name, friends: friends.value.slice() };
-  replaceState(b.state);
+  // backups from before a talk id changed
+  const alias = cat.value.alias;
+  replaceState(renameTalks(b.state, alias));
   profile.name = b.name;
   if (b.pid) profile.id = b.pid;
-  friends.value = b.friends;
+  friends.value = b.friends.map((f) => ({ ...f, state: renameTalks(f.state, alias) }));
   pendingBackup.value = null;
   say(t.value.restored, () => {
     replaceState(before.state);
