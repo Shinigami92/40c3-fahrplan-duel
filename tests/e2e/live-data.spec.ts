@@ -8,6 +8,9 @@ import { expect, live as test, pickLeft } from './fixtures.ts';
 const { events } = JSON.parse(readFileSync(new URL('../../public/data/schedule.json', import.meta.url), 'utf8')) as { events: { day: number }[] };
 const days = [...new Set(events.map((e) => e.day))].sort();
 
+// Before the congress, whatever day it is: afterwards there are no clashes left to compare, and deploys would fail.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-20T10:00:00+01:00')));
+
 test('the app loads the real schedule', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Two talks, one slot. You pick.');
