@@ -9,8 +9,8 @@ import LangTag from './LangTag.vue';
 import LiveBadge from './LiveBadge.vue';
 import TimeRange from './TimeRange.vue';
 
-/** A compact talk row with one main action, for the lists under each day. */
-defineProps<{ talk: Talk; note?: string; actions?: SheetAction[] }>();
+/** A compact talk row with one main action, for the lists under each day. `friend`: whose plan it is in, so their badge is left out. */
+defineProps<{ talk: Talk; note?: string; actions?: SheetAction[]; friend?: string }>();
 </script>
 
 <template>
@@ -26,7 +26,7 @@ defineProps<{ talk: Talk; note?: string; actions?: SheetAction[] }>();
           · <span class="text-live">{{ m.common.notRecordedShort }}</span></template
         ><template v-if="note"> · {{ note }}</template></span
       >
-      <Friends :id="talk.id" />
+      <Friends :id="talk.id" :except="friend" />
     </button>
     <slot />
   </li>

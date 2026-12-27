@@ -189,3 +189,24 @@ export function makePlan(cat: Catalog, match: Record<string, number>, s: PlanSta
   }
   return res;
 }
+
+/** Two planned talks at most this far apart (ms) count as "close in time" for staying in the room. */
+const STAY_GAP = 2 * 3600e3;
+/**
+ * Talks that fill the gap between two consecutive planned talks in the same room, by the id of the planned talk
+ * before them: a reason to just stay there. They come from the whole schedule, also those that lost a duel, except
+ * talks marked "not for me". The break between talks doesn't matter, as there is nowhere to walk.
+ */
+export function stayTalks(cat: Catalog, pick: Talk[], st: DuelState): Map<string, Talk[]> {
+  const res = new Map<string, Talk[]>();
+  pick.slice(1).forEach((b, i) => {
+    const a = pick[i];
+    if (a.room !== b.room || ms(b.start) - ms(a.end) > STAY_GAP) return;
+    const list = cat.events
+      .filter((e) => e.day === a.day && e.room === a.room && e.id !== a.id && e.id !== b.id)
+      .filter((e) => ms(e.start) >= ms(a.end) && ms(e.end) <= ms(b.start) && st.out.get(e.id)?.why !== 'no')
+      .sort((x, y) => ms(x.start) - ms(y.start));
+    if (list.length) res.set(a.id, list);
+  });
+  return res;
+}

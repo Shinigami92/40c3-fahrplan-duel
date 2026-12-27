@@ -11,10 +11,10 @@ import Stepper from '../components/Stepper.vue';
 import TimeRange from '../components/TimeRange.vue';
 import TopNav from '../components/TopNav.vue';
 import { dayLabel, m } from '../i18n';
-import { overlap, type GoneItem, type RestItem } from '../lib/engine';
+import { overlap, stayTalks, type GoneItem, type RestItem } from '../lib/engine';
 import { minsUntil, now, phase, progress } from '../lib/clock';
 import { buildIcs, downloadFile, gcal } from '../lib/ics';
-import { addTalk, cat, decide, match, onTheFly, openTalk, plan, removeTalk, setDayMax, st, toast, toggleOpt } from '../lib/model';
+import { addTalk, cat, dayOver, decide, during, friendPlans, friendSheet, match, onTheFly, openTalk, plan, removeTalk, setDayMax, st, toast, today, toggleOpt } from '../lib/model';
 import { me } from '../lib/store';
 import type { Talk } from '../lib/types';
 import { hm, langTag, ms, sum } from '../lib/util';
@@ -71,22 +71,28 @@ const days = computed(() =>
     }
     free.sort((a, b) => match.value[b.e.id] - match.value[a.e.id]);
     const fly = onTheFly.value.filter((e) => e.day === d.n).map((e) => ({ e, clash: p.pick.filter((x) => overlap(x, e, st.value.buf)) }));
-    return { d, p, alt, free, fly };
+    const stay = new Map<string, RestItem[]>();
+    for (const [id, list] of stayTalks(cat.value, p.pick, st.value)) {
+      stay.set(id, list.filter((e) => ms(e.end) > now.value).map((e) => ({ e, clash: p.pick.filter((x) => overlap(x, e, st.value.buf)) })));
+    }
+    return { d, p, alt, free, fly, stay };
   }),
 );
 const showAllFree = ref<Record<number, boolean>>({});
 
 // ---------- during the congress ----------
-const span = computed(() => [Math.min(...cat.value.events.map((e) => ms(e.start))), Math.max(...cat.value.events.map((e) => ms(e.end)))]);
-/** From three hours before the first talk until the last one ends. */
-const during = computed(() => now.value >= span.value[0] - 3 * 3600e3 && now.value <= span.value[1]);
 const liveNow = computed(() => all.value.filter((e) => phase(e) === 'live'));
 const nextUp = computed(() => all.value.find((e) => ms(e.start) > now.value));
 const flyNow = computed(() => onTheFly.value.filter((e) => ms(e.end) > now.value && ms(e.start) <= now.value + 3600e3));
-/** Days where every talk has ended: shown as one line unless opened. */
-const dayOver = computed(() => Object.fromEntries(cat.value.days.map((d) => [d.n, cat.value.events.filter((e) => e.day === d.n).every((e) => ms(e.end) <= now.value)])));
+/** Each friend with the talk they are in or have next, soonest first. */
+const friendsNow = computed(() =>
+  friendPlans.value
+    .map((f) => ({ id: f.id, name: f.name, e: f.talks.find((e) => ms(e.end) > now.value) }))
+    .sort((a, b) => (a.e ? ms(a.e.start) : Number.MAX_SAFE_INTEGER) - (b.e ? ms(b.e.start) : Number.MAX_SAFE_INTEGER)),
+);
+const showAllFriends = ref(false);
+/** Days that are over are shown as one line unless opened. */
 const showPast = ref<Record<number, boolean>>({});
-const today = computed(() => (during.value ? cat.value.days.find((d) => !dayOver.value[d.n])?.n : undefined));
 const jumpToday = () => {
   const h = document.getElementById(`day-${today.value}`);
   h?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -173,6 +179,29 @@ function goneWhy(g: GoneItem) {
             </MiniRow>
           </ul>
         </template>
+        <template v-if="friendsNow.length">
+          <h3 class="border-line mt-1 border-t pt-3 font-sans text-[15px] font-semibold">{{ m.now.friends }}</h3>
+          <ul>
+            <li v-for="f in showAllFriends ? friendsNow : friendsNow.slice(0, FREE_LIMIT)" :key="f.id" class="border-line border-t py-2 first:border-t-0">
+              <button class="flex min-h-11 w-full items-center gap-3 text-left" @click="friendSheet = f.id">
+                <span class="min-w-0 flex-1">
+                  <span class="block text-sm font-bold">{{ f.name }}<template v-if="f.e && phase(f.e) === 'live'">{{ ' ' }}<LiveBadge class="ml-1" /></template></span>
+                  <template v-if="f.e">
+                    <span class="block text-[15px] leading-snug hyphens-auto [overflow-wrap:anywhere]" :lang="langTag(f.e.language)">{{ f.e.title }}</span>
+                    <span class="text-mute block text-xs"
+                      >{{ phase(f.e) === 'live' ? m.now.endsIn(m.now.mins(minsUntil(f.e.end))) : `${m.now.startsIn(m.now.mins(minsUntil(f.e.start)))} · ${hm(f.e.start)}` }} · {{ f.e.room }}</span
+                    >
+                  </template>
+                  <span v-else class="text-mute block text-xs">{{ m.friend.nothingLeft }}</span>
+                </span>
+                <span class="text-like shrink-0 text-sm font-semibold">{{ m.friend.see }}</span>
+              </button>
+            </li>
+          </ul>
+          <button v-if="friendsNow.length > FREE_LIMIT" class="text-like min-h-10 text-sm font-semibold" @click="showAllFriends = !showAllFriends">
+            {{ showAllFriends ? m.plan.showFewer : m.plan.showAll(friendsNow.length) }}
+          </button>
+        </template>
       </section>
 
       <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -196,7 +225,7 @@ function goneWhy(g: GoneItem) {
       </div>
 
       <div class="mt-3 grid items-start gap-3 lg:grid-cols-2">
-        <section v-for="{ d, p, alt, free, fly: flyList } in days" :key="d.n" class="sheet" :aria-labelledby="`day-${d.n}`">
+        <section v-for="{ d, p, alt, free, fly: flyList, stay } in days" :key="d.n" class="sheet" :aria-labelledby="`day-${d.n}`">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 :id="`day-${d.n}`" tabindex="-1" class="text-[22px]">{{ m.day(d.n, dayLabel(d.date)) }}</h2>
             <Stepper :model-value="p.max" :min="0" :label="m.plan.dayLabel(d.n)" @update:model-value="setDayMax(d.n, $event)" />
@@ -215,9 +244,8 @@ function goneWhy(g: GoneItem) {
 
           <p v-if="!p.pick.length" class="text-mute py-2 text-[15px]">{{ m.plan.nothing }}</p>
           <ol>
+            <template v-for="e in p.pick" :key="e.id">
             <li
-              v-for="e in p.pick"
-              :key="e.id"
               class="border-line border-t py-3 first:border-t-0"
               :class="{ 'text-mute grayscale [&_.text-ink]:text-mute': phase(e) === 'past', 'border-l-like -ml-3 border-l-4 pl-2': phase(e) === 'live' }"
             >
@@ -254,6 +282,22 @@ function goneWhy(g: GoneItem) {
                 </ul>
               </details>
             </li>
+            <!-- not planned, but in the same room between two planned talks -->
+            <li v-for="r in stay.get(e.id)" :key="r.e.id" class="border-mute/50 text-mute grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 border-t border-dashed py-2">
+              <TimeRange :start="r.e.start" :end="r.e.end" />
+              <button class="min-w-0 text-left" @click="openTalk(r.e, restActions(r))">
+                <span class="block text-xs font-semibold">{{ m.plan.stay(r.e.room) }}</span>
+                <span class="block text-[15px] leading-snug hyphens-auto [overflow-wrap:anywhere] hover:underline"
+                  ><i class="mr-1.5 inline-block size-2.5 rounded-full border-2 align-[1px]" :style="{ borderColor: r.e.color }" /><span :lang="langTag(r.e.language)">{{ r.e.title }}</span
+                  ><template v-if="phase(r.e) === 'live'">{{ ' ' }}<LiveBadge class="ml-1" /></template
+                ></span>
+                <span class="block text-xs">{{ m.matchPct(match[r.e.id]) }} · <LangTag :lang="r.e.language" /></span>
+                <Friends :id="r.e.id" />
+              </button>
+              <button v-if="r.clash.length" class="btn btn-alt btn-sm px-3" :aria-label="m.plan.swapInAria(r.e.title)" @click="add(r.e)">{{ m.plan.swapIn }}</button>
+              <button v-else class="btn btn-alt btn-sm px-3" :aria-label="m.plan.addAria(r.e.title)" @click="add(r.e)">{{ m.plan.add }}</button>
+            </li>
+            </template>
           </ol>
 
           <div v-if="flyList.length" class="border-line mt-1 border-t pt-3">

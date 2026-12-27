@@ -191,6 +191,7 @@ export const en = {
     fits: 'Fits around your plan',
     showAll: (c: number) => `Show all ${c}`,
     showFewer: 'Show fewer',
+    stay: (room: string) => `Stay in ${room}? Not in your plan`,
     out: (c: number) => `Out (${c})`,
     outNote: 'Lost a duel or skipped. Take puts one straight into your plan; tap a title to bring it back for another duel instead.',
     footer: 'Didn’t fit? Most talks are recorded and appear on media.ccc.de shortly after.',
@@ -218,6 +219,14 @@ export const en = {
     dayOver: (t: number) => `This day is over · ${talks(t)} planned`,
     show: 'Show',
     hide: 'Hide',
+    friends: 'Friends',
+  },
+  friend: {
+    see: 'See plan',
+    asOf: (date: string) => `As of ${date}. A newer code from them updates it.`,
+    nothingLeft: 'Nothing left in this plan.',
+    inYours: 'in your plan',
+    fits: 'fits your plan',
   },
   toast: {
     added: (title: string) => `Added “${title}”`,

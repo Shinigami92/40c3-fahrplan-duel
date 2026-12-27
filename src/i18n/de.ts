@@ -193,6 +193,7 @@ export const de: Messages = {
     fits: 'Passt in deinen Plan',
     showAll: (c) => `Alle ${c} zeigen`,
     showFewer: 'Weniger zeigen',
+    stay: (room) => `In ${room} bleiben? Nicht in deinem Plan`,
     out: (c) => `Raus (${c})`,
     outNote: 'Hat ein Duell verloren oder wurde übersprungen. „Nehmen“ setzt ihn direkt in deinen Plan; tippe auf einen Titel, um ihn stattdessen für ein neues Duell zurückzuholen.',
     footer: 'Hat nicht gepasst? Die meisten Talks werden aufgezeichnet und erscheinen kurz danach auf media.ccc.de.',
@@ -220,6 +221,14 @@ export const de: Messages = {
     dayOver: (t) => `Dieser Tag ist vorbei · ${talks(t)} geplant`,
     show: 'Anzeigen',
     hide: 'Ausblenden',
+    friends: 'Freund:innen',
+  },
+  friend: {
+    see: 'Plan ansehen',
+    asOf: (date) => `Stand: ${date}. Ein neuerer Code aktualisiert den Plan.`,
+    nothingLeft: 'In diesem Plan steht nichts mehr an.',
+    inYours: 'in deinem Plan',
+    fits: 'passt in deinen Plan',
   },
   toast: {
     added: (title) => `„${title}“ hinzugefügt`,

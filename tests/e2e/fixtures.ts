@@ -54,3 +54,18 @@ export async function pickLeft(page: Page) {
   await page.getByRole('button', { name: /^This one/ }).first().click();
   await expect.poll(() => duelPair(page)).not.toBe(before);
 }
+
+interface SeedState {
+  dec?: object[];
+  pin?: string[];
+  opt?: string[];
+  set?: object;
+}
+/** Starts the app with saved decisions, planned talks and friends (missing fields get their defaults). Kept on reload. */
+export const seed = (page: Page, state: SeedState, friends: { id: string; name: string; added: string; state: SeedState }[] = []) =>
+  page.addInitScript(
+    (saved) => {
+      if (!localStorage.getItem('40c3-duel-v2')) localStorage.setItem('40c3-duel-v2', saved);
+    },
+    JSON.stringify({ state, name: '', id: 'device-1234', friends }),
+  );

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { m } from '../i18n';
-import { cat, planned, planSize, shareDialog } from '../lib/model';
+import { cat, friendSheet, planned, planSize, shareDialog } from '../lib/model';
 import { backupJson, decodeShare, encodePlan, encodeShare, readBackup, shareLink, type Backup, type Shared } from '../lib/share';
 import { friends, me, pidKey, profile, renameTalks, replaceState, snapshot } from '../lib/store';
 import { downloadFile } from '../lib/ics';
@@ -128,6 +128,10 @@ function clearImport() {
 }
 
 // ---------- friends ----------
+function seePlan(id: string) {
+  shareDialog.open = false;
+  friendSheet.value = id;
+}
 function removeFriend(id: string) {
   const before = friends.value.slice();
   const f = friends.value.find((x) => x.id === id);
@@ -255,7 +259,8 @@ function restore() {
             <span class="flex-1"
               ><b>{{ f.name }}</b> <span class="text-mute text-sm">· {{ m.plural.talks(planSize(f.state)) }}</span></span
             >
-            <button class="btn btn-alt btn-sm" @click="removeFriend(f.id)">{{ t.remove }}</button>
+            <button class="btn btn-alt btn-sm" @click="seePlan(f.id)">{{ m.friend.see }}<span class="sr-only">: {{ f.name }}</span></button>
+            <button class="btn btn-alt btn-sm" @click="removeFriend(f.id)">{{ t.remove }}<span class="sr-only">: {{ f.name }}</span></button>
           </li>
         </ul>
         <p v-if="friends.length" class="text-mute mt-2 text-xs">{{ t.updateNote }}</p>

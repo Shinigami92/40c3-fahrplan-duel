@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { nextTick, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import FriendPlan from './components/FriendPlan.vue';
 import ShareDialog from './components/ShareDialog.vue';
 import TalkSheet from './components/TalkSheet.vue';
 import Toast from './components/Toast.vue';
 import { m } from './i18n';
 import { catalog, loadError } from './lib/data';
-import { openShare } from './lib/model';
+import { hasPlanToday, openShare } from './lib/model';
 import { friends, me, renameTalks, replaceState, snapshot } from './lib/store';
 
 const route = useRoute();
@@ -54,6 +55,19 @@ watch(
   },
   { immediate: true },
 );
+
+// Opening the app during the congress starts on the plan, if there is one for today. Only once and only from the
+// start page: the settings stay reachable from the plan, and share links and links to a screen work as always.
+let opened = false;
+watch(
+  () => [route.name, catalog.value] as const,
+  ([name, cat]) => {
+    if (opened || !name || !cat) return;
+    opened = true;
+    if (name === 'start' && hasPlanToday.value) router.replace('/plan');
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -69,6 +83,7 @@ watch(
     <main><RouterView /></main>
     <TalkSheet />
     <ShareDialog />
+    <FriendPlan />
   </template>
   <Toast />
 </template>

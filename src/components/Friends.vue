@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { m } from '../i18n';
 import { goingFriends } from '../lib/model';
 
-const props = defineProps<{ id: string }>();
-const names = computed(() => goingFriends(props.id));
+const props = defineProps<{ id: string; except?: string }>();
+const names = computed(() => goingFriends(props.id, props.except));
 </script>
 
 <template>

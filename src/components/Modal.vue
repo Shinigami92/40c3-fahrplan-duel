@@ -18,8 +18,10 @@ watch(
   },
   { immediate: true },
 );
+/** Dialogs can be stacked (a talk opened from a friend's plan): the page stays locked until the last one closes. */
+const unlock = () => (document.documentElement.style.overflow = document.querySelector('dialog[open]') ? 'hidden' : '');
 const onClose = () => {
-  document.documentElement.style.overflow = '';
+  unlock();
   emit('close');
 };
 onBeforeUnmount(() => (document.documentElement.style.overflow = ''));

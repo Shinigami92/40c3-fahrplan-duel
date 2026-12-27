@@ -1,10 +1,11 @@
 import { computed, reactive, shallowRef } from 'vue';
 import { m } from '../i18n';
-import { minute } from './clock';
+import { minute, now } from './clock';
 import { catalog } from './data';
 import { makePlan, matchScores, overlap, reasons, replay } from './engine';
 import { friends, me, snapshot } from './store';
 import type { Catalog, Decision, PlanState, Talk } from './types';
+import { ms } from './util';
 
 /** Only used after the catalog has loaded (App renders nothing before). */
 export const cat = computed(() => catalog.value as Catalog);
@@ -43,14 +44,29 @@ export const why = (e: Talk) => whyKeys(e).map(([v, k]) => `${v > 0 ? '+' : '−
 export const friendPlans = computed(() =>
   friends.value.map((f) => {
     const { plan: p } = planFor(f.state);
-    return { id: f.id, name: f.name, ids: new Set(cat.value.days.flatMap((d) => p[d.n].pick.map((e) => e.id))) };
+    const talks = cat.value.days.flatMap((d) => p[d.n].pick);
+    return { id: f.id, name: f.name, added: f.added, talks, ids: new Set(talks.map((e) => e.id)) };
   }),
 );
-export const goingFriends = (id: string) => friendPlans.value.filter((f) => f.ids.has(id)).map((f) => f.name);
+/** Names of the friends who plan a talk; `except` leaves out one friend by id. */
+export const goingFriends = (id: string, except?: string) => friendPlans.value.filter((f) => f.id !== except && f.ids.has(id)).map((f) => f.name);
 export const planSize = (s: PlanState) => {
   const { plan: p } = planFor(s);
   return cat.value.days.reduce((n, d) => n + p[d.n].pick.length, 0);
 };
+
+// ---------- during the congress ----------
+/** Days where every talk has ended (talks run past midnight, so a day can end after its date). */
+export const dayOver = computed(() => Object.fromEntries(cat.value.days.map((d) => [d.n, cat.value.events.filter((e) => e.day === d.n).every((e) => ms(e.end) <= now.value)])));
+/** From midnight before the first talk until the last one ends. */
+export const during = computed(() => {
+  const first = cat.value.days[0]?.date;
+  return !!first && now.value >= ms(`${first.slice(0, 10)}T00:00:00${first.slice(19)}`) && cat.value.days.some((d) => !dayOver.value[d.n]);
+});
+/** The current congress day. */
+export const today = computed(() => (during.value ? cat.value.days.find((d) => !dayOver.value[d.n])?.n : undefined));
+/** Talks are planned for today, and by choice: the planner also fills the days of someone who never decided anything. */
+export const hasPlanToday = computed(() => today.value !== undefined && plan.value[today.value].pick.length > 0 && me.dec.length + me.pin.length > 0);
 
 // ---------- toast ----------
 export const toastState = reactive({ msg: '', undo: null as null | (() => void), n: 0 });
@@ -111,6 +127,9 @@ export interface SheetAction {
 }
 export const sheet = shallowRef<{ talk: Talk; actions: SheetAction[] } | null>(null);
 export const openTalk = (talk: Talk, actions: SheetAction[] = []) => (sheet.value = { talk, actions });
+
+/** Id of the friend whose plan is open. */
+export const friendSheet = shallowRef<string | null>(null);
 
 export const shareDialog = reactive({ open: false, code: '' });
 export const openShare = (code = '') => {
